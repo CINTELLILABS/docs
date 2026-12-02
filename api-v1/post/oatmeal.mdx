@@ -1,17 +1,30 @@
 ---
-title: "Speech-to-Speech (WebSocket)"
-description: "Hold a live voice conversation with Bland's speech-to-speech model over one WebSocket, using the OpenAI Realtime event format."
+title: "Oatmeal (WebSocket)"
+description: "Run live voice simulations against Oatmeal, Bland's simulations model, over one WebSocket."
 ---
 
 ## Overview
 
 ```text
-wss://api.bland.ai/v1/realtime
+wss://api.bland.ai/v1/oatmeal
 ```
 
-Stream audio in and receive the model's speech and transcript back on the same connection. The model plays a phone caller: you give it a prompt that describes who it is and why it is calling, and it talks to whatever is on the other end. Use it to exercise a voice agent with a realistic, unscripted caller.
+Oatmeal is Bland's simulations model. It is a distilled version of Tofu, our larger speech-to-speech model, and it is built for testing, simulations and evaluation.
 
-The endpoint uses the OpenAI Realtime event names and shapes. A client built for that protocol connects by changing its base URL and API key.
+Oatmeal plays a phone caller. You give it a prompt that describes who it is and why it is calling, and it talks to whatever is on the other end. Stream audio in and receive its speech and transcript back on the same connection. Use it to exercise a voice agent with a realistic, unscripted caller before real callers reach it.
+
+<CardGroup cols={2}>
+  <Card title="Oatmeal" icon="flask">
+    The simulations model. A distilled, lighter model for testing agents at volume. This page.
+  </Card>
+  <Card title="Tofu" icon="microphone">
+    The speech-to-speech model. The larger model Oatmeal is distilled from. It is not served on this endpoint.
+  </Card>
+</CardGroup>
+
+Each model has its own endpoint. The path selects the model, so connecting to `/v1/oatmeal` always gives you Oatmeal.
+
+The endpoint uses the event names and shapes of the OpenAI Realtime API. A client built for that protocol connects by changing its URL and API key.
 
 <Note>
   Access is enabled per account. Contact your Bland representative to turn it on.
@@ -19,9 +32,9 @@ The endpoint uses the OpenAI Realtime event names and shapes. A client built for
 
 To turn text into speech instead, use [Realtime Speech (WebSocket)](/api-v2/post/tts-ws).
 
-## How this model takes turns
+## How Oatmeal takes turns
 
-The model is full duplex. It listens and speaks at the same time and decides by itself when to talk. This changes three things compared with a turn-based realtime model:
+Oatmeal is full duplex. It listens and speaks at the same time and decides by itself when to talk. This changes three things compared with a turn-based voice model:
 
 - `response.*` events report what the model is doing. You cannot request a response. `response.create` and `input_audio_buffer.commit` return an `error` event and change nothing.
 - Turn detection cannot be turned off.
@@ -29,14 +42,21 @@ The model is full duplex. It listens and speaks at the same time and decides by 
 
 ## Authentication
 
-- `Authorization: Bearer <api_key>` for server-side clients.
-- Browser clients request the WebSocket subprotocols `realtime` and `openai-insecure-api-key.<api_key>`. The server selects `realtime`.
+<ParamField header="authorization" type="string" required>
+  Your API key for authentication. A `Bearer ` prefix is also accepted, so OpenAI clients work unchanged.
+</ParamField>
+
+Browser clients cannot set headers on a WebSocket. They request the subprotocols `realtime` and `openai-insecure-api-key.<api_key>` instead. The server selects `realtime`.
 
 <Warning>
   Never put a long-lived API key in browser code that you ship to users.
 </Warning>
 
 A request with no credentials is rejected before the WebSocket opens with HTTP `401` and code `AUTH_REQUIRED`. An invalid key is rejected after the upgrade with an `error` event and close code `1008`.
+
+<ParamField query="model" type="string">
+  Optional. The path already selects the model. If you send it, it must be `oatmeal`.
+</ParamField>
 
 ## Audio
 
@@ -102,7 +122,7 @@ The server replies with `session.updated`, which carries the full session in eff
   `instructions`, the voice, the audio formats and `bland` settings are fixed once audio has started. A later `session.update` that changes them returns an `error` event. Open a new session to change them.
 </Warning>
 
-Tools and text output are not supported. A `session.update` with a non-empty `tools` array, `output_modalities` other than `["audio"]`, or `turn_detection: null` returns an `error` event.
+Oatmeal does not support tools or text output. A `session.update` with a non-empty `tools` array, `output_modalities` other than `["audio"]`, or `turn_detection: null` returns an `error` event.
 
 ### `input_audio_buffer.append`
 
@@ -226,7 +246,8 @@ Connection errors arrive as an `error` event followed by a close. The close reas
 | --- | --- | --- |
 | `AUTH_REQUIRED` | HTTP `401` | No credential was supplied. The WebSocket does not open. |
 | `AUTH_FAILED` | `1008` | The API key is invalid. |
-| `NOT_ENABLED` | `1008` | The realtime API is not enabled for this account. |
+| `NOT_ENABLED` | `1008` | Oatmeal is not enabled for this account. |
+| `MODEL_NOT_FOUND` | `1008` | The `model` query parameter names a model this endpoint does not serve. |
 | `INSUFFICIENT_CREDITS` | `1008` | The account is out of credits. Checked at connect and during the session. |
 | `USER_BANNED`, `ORG_DELETED`, `ORG_SUSPENDED`, `ORG_STRIPE_OVERDUE` | `1008` | The account cannot use the API in its current state. |
 | `SERVER_RESTARTING` | `1013` | The server is restarting. Reconnect. |
@@ -237,7 +258,7 @@ Session errors arrive as `error` events.
 | --- | --- | --- |
 | `invalid_json` | Stays open | The frame is not valid JSON. |
 | `unknown_event` | Stays open | The event type is not part of the protocol. |
-| `unsupported_event` | Stays open | The event is not supported on this model. |
+| `unsupported_event` | Stays open | Oatmeal does not support this event. |
 | `invalid_audio` | Stays open | The audio is not standard base64, or PCM is not whole samples. |
 | `invalid_session` | Stays open | A `session.update` field is invalid, unsupported, or changed after audio started. `error.param` names the field. |
 | `response_cancel_not_active` | Stays open | There is no active response, or `response_id` does not match it. |
@@ -249,19 +270,19 @@ The server also closes with `1003` if you send a binary frame, `1009` if a frame
 
 ## Example
 
-This Python client plays a WAV file to the model in real time and saves what the model says. The input file must be 24 kHz, 16-bit, mono.
+This Python client plays a WAV file to Oatmeal in real time and saves what Oatmeal says. The input file must be 24 kHz, 16-bit, mono.
 
 ```python
 import asyncio, base64, json, os, wave
 import websockets
 
-URL = "wss://api.bland.ai/v1/realtime"
+URL = "wss://api.bland.ai/v1/oatmeal"
 CHUNK_MS = 20
 CHUNK_BYTES = 24000 * 2 * CHUNK_MS // 1000
 
 
 async def main():
-    headers = {"Authorization": f"Bearer {os.environ['BLAND_API_KEY']}"}
+    headers = {"authorization": os.environ["BLAND_API_KEY"]}
     async with websockets.connect(URL, additional_headers=headers) as ws:
         await ws.recv()  # session.created
         await ws.send(json.dumps({
