@@ -238,6 +238,16 @@ Because both sides can speak at once, a user item can be added while a response 
 - One WebSocket frame can be at most 256 KiB.
 - When no capacity is free, the session ends with code `model_busy`. Retry after a short wait.
 
+### Rate limits
+
+| Limit | Default | When you pass it |
+| --- | --- | --- |
+| Concurrent sessions per account | 2 | The connection is refused with `RATE_LIMITED`. Close a session, or retry in a few seconds. |
+| Session starts per account | 10 per minute | The connection is refused with `RATE_LIMITED`. The message says how many seconds to wait. |
+| Messages per session | 200 per second | The session ends with `RATE_LIMITED`. Audio in 20 ms chunks is 50 messages per second. |
+
+Contact your Bland representative to raise the account limits.
+
 ## Error codes
 
 Connection errors arrive as an `error` event followed by a close. The close reason starts with the code.
@@ -250,6 +260,7 @@ Connection errors arrive as an `error` event followed by a close. The close reas
 | `MODEL_NOT_FOUND` | `1008` | The `model` query parameter names a model this endpoint does not serve. |
 | `INSUFFICIENT_CREDITS` | `1008` | The account is out of credits. Checked at connect and during the session. |
 | `USER_BANNED`, `ORG_DELETED`, `ORG_SUSPENDED`, `ORG_STRIPE_OVERDUE` | `1008` | The account cannot use the API in its current state. |
+| `RATE_LIMITED` | `1008` | A [rate limit](#rate-limits) was reached. |
 | `SERVER_RESTARTING` | `1013` | The server is restarting. Reconnect. |
 
 Session errors arrive as `error` events.
