@@ -136,6 +136,7 @@ The chat widget can be customized using the following configuration options:
 | `request_data` | string | - | A record of variables you want to pass to the agent |
 | `default_chat` | boolean | false | If true, the widget will open on the chat by default instead of the channel menu |
 | `auto_open` | boolean | false | If true, the widget opens automatically when the page loads. See [Opening the widget on page load](#opening-the-widget-on-page-load) |
+| `auto_open_message` | string | - | With `auto_open: true`, shows a small popup with this message and a Text chat button instead of opening the full panel. Empty or whitespace-only messages keep the usual behavior |
 | `persist_open` | boolean | false | If true, the widget stays open when the visitor moves to another page on your site. See [Keeping the widget open across pages](#keeping-the-widget-open-across-pages) |
 | `visitor_id` | string | - | Use a custom visitor ID to identify the user vs the default cookie based visitor ID, which expires after 1 week |
 | `enable_widget_state_events` | boolean | false | Emits `bland_widget_state_change` window events on open/close/resize, enabling parent page coordination in embedded setups |
@@ -156,7 +157,21 @@ window.blandSettings = {
 
 The widget opens the same way it does when a visitor selects the launcher. If `default_chat` is on, it opens directly in the chat. Otherwise, it shows the channel menu.
 
-If you also set `persist_open`, the visitor's saved choice wins. A visitor who closes the widget stays closed on later pages. On a first visit, the widget still opens automatically.
+To show a small popup instead of the full panel, add `auto_open_message`:
+
+```html
+<script>
+window.blandSettings = {
+    widget_id: "WIDGET_ID",
+    auto_open: true,
+    auto_open_message: "Have a question? Chat with us."
+};
+</script>
+```
+
+The popup shows your message as plain text, a close control, and a **Text chat** button. It has no voice option. Selecting **Text chat** or the launcher opens the full chat and starts the conversation. Closing the popup leaves only the launcher. Clicking elsewhere on the page does not dismiss the popup. The message has no effect when `auto_open` is off.
+
+If you also set `persist_open`, the visitor's saved choice wins. A visitor who closes the popup or full panel stays closed on later pages in the same tab. A saved open chat restores instead of showing the popup. On a first visit, the popup or panel still opens automatically.
 
 ### Keeping the widget open across pages
 
