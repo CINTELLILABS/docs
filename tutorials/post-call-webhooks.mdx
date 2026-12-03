@@ -599,17 +599,17 @@ Whether Bland retries the call webhook depends on whether a disposition holds it
 
 | Call webhook | Retried when your endpoint | Attempts |
 |---|---|---|
-| Held for dispositions | Doesn't respond within 60 seconds, can't be reached, or returns `404`, `408`, `425`, `429`, or any `5xx` | Until a `2xx`, any other `4xx`, or the hold deadline |
+| Held for dispositions | Doesn't respond within 60 seconds, can't be reached, or returns `408`, `425`, `429`, or any `5xx` | Until a `2xx`, any other `4xx`, or the hold deadline |
 | Every other call webhook | Never | One |
 
-**Held for dispositions.** When the call has a disposition set to [Hold original webhook](#disposition-results), Bland retries the combined webhook on the responses above. The first retry waits 5 seconds, and each wait after that doubles (10 seconds, 20 seconds, and so on). Retries stop at the hold deadline: 30 minutes after the call ends, or sooner if a held disposition sets a shorter hold. The time the dispositions take to run counts against that deadline, so retries get only what's left of it. Any other `4xx`, such as `400`, `401`, `403`, `410`, or `422`, is final, and Bland doesn't send again. Every attempt carries the same body and the same `X-Webhook-Idempotency-Key` header.
+**Held for dispositions.** When the call has a disposition set to [Hold original webhook](#disposition-results), Bland retries the combined webhook on the responses above. The first retry waits 5 seconds, and each wait after that doubles (10 seconds, 20 seconds, and so on). Retries stop at the hold deadline: 30 minutes after the call ends, or sooner if a held disposition sets a shorter hold. The time the dispositions take to run counts against that deadline, so retries get only what's left of it. Any other `4xx`, such as `400`, `401`, `403`, `404`, `410`, or `422`, is final, and Bland doesn't send again. Every attempt carries the same body and the same `X-Webhook-Idempotency-Key` header.
 
 **Every other call webhook** gets one attempt. That covers a call with no disposition set to Hold original webhook and a call that doesn't run an agent. To send it again, use [Resend Post Call Webhook](/api-v1/post/postcall-webhooks-resend). Disposition follow-up events have their own retries; see [Read the results](/agents/dispositions#read-the-results).
 
 To handle retries well on your endpoint:
 
 - Respond with a `2xx` as soon as you've accepted the webhook, and do slow work afterward.
-- If your endpoint is briefly unavailable, for example while it restarts, return `503`. Return a `4xx` such as `400` or `410` only when sending the same webhook again can't succeed.
+- If your endpoint is briefly unavailable, for example while it restarts, return `503`, not `404`: a `404` is final. Return a `4xx` such as `400` or `410` only when sending the same webhook again can't succeed.
 - Deduplicate on the `X-Webhook-Idempotency-Key` header. An attempt that times out may still have reached you, so a held webhook can arrive more than once.
 
 ### Call Error Messages
