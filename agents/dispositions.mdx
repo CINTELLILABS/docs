@@ -25,7 +25,7 @@ A greyed row you can't click means the organization isn't on an enterprise plan.
 
 - An agent that has taken real calls, from [Agent builder](/agents/agent-builder)
 - A [post-call webhook](/tutorials/post-call-webhooks) already configured, since that's where results arrive
-- An owner, admin, operator or prompter role. Anyone else can read dispositions and nothing more
+- An owner, admin, operator or prompter role to create and edit a disposition. Publishing, rolling back, disabling or deleting one needs an owner, admin or operator role. A viewer can read dispositions and nothing more. See [Roles and permissions](/platform/roles-and-permissions)
 
 ## Where dispositions live
 
@@ -143,6 +143,24 @@ Publishing freezes the current draft as an immutable version, and that version i
 The publish drawer estimates the cost per call before you commit, and you can't publish a disposition with no values.
 
 To stop one, open **Advanced**, find Pause runs and press **Disable disposition**. The disposition stops running on new calls, and calls in progress finish as they are. Your draft, values and history all stay. Publishing turns it back on.
+
+## Run it on past calls
+
+A published disposition can also run on calls the agent already took. That's a backfill.
+
+Open Advanced, find Run on past conversations and press **Backfill disposition**. Choose a time window of up to 92 days, or pick up to 500 specific conversations. Then press **Run**.
+
+To backfill as you publish, turn on Run on past conversations in the publish drawer and press **Publish and run**.
+
+<Warning>
+A backfill bills exactly like a production run. To price one first, use [Estimate Disposition Cost](/api-v2/post/agents-id-dispositions-disposition-id-estimates).
+
+It doesn't send webhooks. Results show up in [Conversations](/agents/conversations), replacing the call's earlier result for that disposition.
+</Warning>
+
+Calls this version already completed are skipped. One backfill per version runs at a time, and it stops after 24 hours, keeping whatever finished.
+
+To run one from the API, see [Create Disposition Backfill](/api-v2/post/agents-id-dispositions-disposition-id-backfills).
 
 ## Read the results
 
