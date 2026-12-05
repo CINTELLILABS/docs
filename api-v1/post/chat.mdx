@@ -1,0 +1,97 @@
+---
+title: "Open API Chat"
+api: "POST https://api.bland.ai/v1/chat"
+description: "Open or resume an agent conversation and select the version it runs."
+---
+
+Enable **Channels > API chat** in the agent version you want to run. This endpoint opens a conversation without sending a message. Use [Send API Chat Message](/api-v1/post/chat-id-messages) for the first reply.
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your API key.
+</ParamField>
+
+### Body
+
+<ParamField body="agent_id" type="string" required>
+  Your agent's UUID.
+</ParamField>
+
+<ParamField body="end_user_id" type="string" required>
+  Your identifier for the person chatting, up to 255 characters. This is not a phone number. An active conversation is resumed for the same agent, end user, and environment.
+</ParamField>
+
+<ParamField body="agent_version" type="string">
+  Select `"production"`, `"staging"`, `"dev"`, `"latest"`, a semantic version such as `"1.2.0"`, or `"branch:<name>"`. The selector resolves when you open the chat. Every turn keeps that compiled version even after another version is promoted or saved.
+
+  Environment labels use that environment's variable values. Semantic versions, branches, `"dev"`, and `"latest"` use dev variable values, matching [Pathway Chat](/api-v1/post/pathway-chat-create).
+
+  Select `"staging"` to open a separate staging conversation, just like `environment: "staging"`. A staging resume keeps its original version. Publish changes apply to the next new staging conversation.
+
+  Other selectors use the production conversation and contact/persona memory identity, including `"dev"`, `"latest"`, branches, and semantic versions that are not published to production. They can replace your end user's active production conversation. Selecting a different resolved version or variable environment ends that conversation and opens a new one. Selecting the same version and variable environment resumes it. Omitting the selector on a pinned conversation retains its pin. Without a selector on a new production conversation, the existing production behavior applies; it is not explicitly version-pinned.
+
+  With `environment: "staging"`, you can omit this field or set it to `"staging"`. Any other selector returns 400.
+</ParamField>
+
+<ParamField body="environment" type="string" default="production">
+  `"production"` or `"staging"`. Staging chats use a separate conversation and memory identity from production chats and keep the staging version selected when created. `agent_version: "staging"` selects the staging environment even when this field is omitted or set to `"production"`.
+</ParamField>
+
+<ParamField body="new_conversation" type="boolean" default={false}>
+  End the active conversation in this environment and open a new one.
+</ParamField>
+
+<ParamField body="request_data" type="object">
+  Variables to merge into the conversation.
+</ParamField>
+
+<ParamField body="metadata" type="object">
+  Your custom conversation metadata. Reserved Bland routing keys are not accepted or returned.
+</ParamField>
+
+<ParamField body="webhook" type="string">
+  An HTTP or HTTPS destination for conversation message and status events. Reopening with this field replaces the destination.
+</ParamField>
+
+<ParamField body="time_out" type="integer">
+  Inactivity timeout in seconds, from 0 to 2147483647. Set 0 to disable it. The default for a new API chat is 1800 seconds.
+</ParamField>
+
+<ParamField body="contact" type="object">
+  Link this end user to a contact using `phone_number`, `email`, or `name`. If the identifiers belong to different contacts, the request returns `409 CONTACT_CONFLICT`; merge the contacts before retrying.
+</ParamField>
+
+### Response
+
+<ResponseField name="data.conversation_id" type="string">
+  The conversation UUID to use for messages, reads, and ending the chat.
+</ResponseField>
+
+<ResponseField name="data.agent_version" type="string | null">
+  The resolved agent-version UUID, not the selector or semantic version. A legacy conversation without version attribution returns null. On an unpinned conversation this identifies its opening version, not a guarantee that later turns keep it.
+</ResponseField>
+
+<ResponseField name="data.current_node_id" type="string | null">
+  The current execution node ID, or null before the conversation reaches a node.
+</ResponseField>
+
+<ResponseField name="data.current_node_name" type="string | null">
+  The node name from the conversation's stored graph version, or null when unavailable.
+</ResponseField>
+
+<ResponseField name="data.status" type="string">
+  `"active"`, `"human_handoff"`, `"timeout"`, or `"ended"`. The `ended` boolean is true for timeout or ended conversations.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Also includes `agent_id`, `environment`, `end_user_id`, `created_at`, `summary`, `disposition`, `variables`, `metadata`, and an empty `messages` array. [Get API Chat](/api-v1/get/chat-id) returns the transcript.
+</ResponseField>
+
+<ResponseField name="errors" type="array | null">
+  Null on success. Invalid selectors return 400. Non-staging version preparation errors return 400 with the preparer's code and message. Staging without a published version returns `409 AGENT_ENV_UNPINNED`, whether selected through `environment` or `agent_version`. Other staging preparation errors return 409, or 404 for `AGENT_NOT_FOUND`. A selected version with API chat disabled returns `403 CHANNEL_DISABLED`.
+</ResponseField>
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)
