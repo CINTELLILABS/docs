@@ -17,7 +17,7 @@ The Agent Phone Plan is a self-serve tier. It isn't available to Enterprise or c
 
 - **Unlimited voice minutes** to US and Canada destinations
 - **Unlimited SMS** to US and Canada destinations
-- **One US local number**, provisioned automatically when you subscribe. Outbound calls use it as the caller ID unless you pass a different `from`
+- **One US local number**, provisioned automatically when you subscribe. Outbound calls use it as the caller ID unless you pass a different `from` or choose a [verified caller ID](#call-from-your-own-number) as your default
 - **\$10 of international credit** on your first subscription if the account owner's phone number is outside the US and Canada. See [International credit](#international-credit)
 
 ## Limits
@@ -82,6 +82,20 @@ The first time an organization subscribes to the Agent Phone Plan, Bland adds \$
     If a bot is setting up its own Bland account, the owner can start the plan as part of [agent onboarding](/platform/connect-your-agent): they sign up once in the browser and choose the plan there, and the bot receives an API key and phone number for an org that's already on the Agent Phone Plan. The plan is optional during onboarding. The owner can instead connect the bot on the org's \$2 of free credits and add the plan later from this page. See the [Agent onboarding API](/platform/connect-your-agent) for the full flow.
   </Tab>
 </Tabs>
+
+## Call from your own number
+
+If you want outbound calls from your agent to display a phone number you already own (such as your cell or business line) instead of your plan number, you can verify up to 3 numbers in your plan's covered countries (US and Canada):
+
+1. Start verification with [Verify Caller ID](/api-v1/post/agent-phone-plan-caller-ids). Twilio calls the number right away and asks for the 6-digit `validation_code` returned in the response.
+2. Answer the call and enter the code on your keypad. Poll [Get Caller ID](/api-v1/get/agent-phone-plan-caller-ids-id) until `status` is `verified`.
+3. Optionally make it your default outbound caller ID with [Update Caller ID](/api-v1/patch/agent-phone-plan-caller-ids-id), or pass the number directly in `from`.
+
+A few things to keep in mind:
+
+- **Voice caller ID only.** Bland does not host your verified number. Callbacks ring your own phone rather than your agent, and outbound texts still come from your plan number.
+- **No porting needed.** Your carrier and phone service stay unchanged.
+- **Removable anytime.** You can turn off the default or remove a verified number with [Remove Caller ID](/api-v1/delete/agent-phone-plan-caller-ids-id) even after your plan ends.
 
 ## Cancel
 

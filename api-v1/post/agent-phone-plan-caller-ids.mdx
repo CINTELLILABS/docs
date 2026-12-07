@@ -1,0 +1,150 @@
+---
+title: "Verify Caller ID"
+api: "POST https://api.bland.ai/v1/agent/phone_plan/caller_ids"
+description: "Verify a phone number you own, such as your cell, so your Agent Phone Plan calls can show it as caller ID."
+---
+
+### Overview
+
+Starts verifying a phone number you own so your agent's calls can show it as caller ID. Twilio calls the number right away and asks for the 6-digit `validation_code` in the response. Whoever answers types it on the phone's keypad.
+
+After this returns, poll [Get Caller ID](/api-v1/get/agent-phone-plan-caller-ids-id) with `caller_id.id` every few seconds until `status` becomes `verified` or `expired`. Once verified, you can pass the number as `from` on outbound calls, or make it your default with [Update Caller ID](/api-v1/patch/agent-phone-plan-caller-ids-id).
+
+A verified caller ID is for outbound voice caller ID only. Bland does not host the number, so callbacks ring the owner's own phone and outbound texts still come from your plan number.
+
+### Limits
+
+- **Up to 3 numbers per organization**, counting verified numbers and active pending attempts.
+- **15-minute verification window.** A pending verification holds the number for 15 minutes. Retrying a number your organization already has pending reuses the same `id` and refreshes the 15-minute hold.
+- **One organization per number.** Numbers hosted by Bland, already held by another organization, or already verified through another path return `409`.
+- **Call rate limits.** At most 3 verification calls per phone number per hour (across all organizations) and 10 verifications per organization per day (`429 TOO_MANY_ATTEMPTS`).
+- **Plan countries only.** The number must belong to a country covered by your [Agent Phone Plan](/platform/agent-phone-plan) (US and Canada).
+
+<Note>
+Requires an organization API key or dashboard session belonging to an **owner** or **admin**, and an active [Agent Phone Plan](/platform/agent-phone-plan). Personal account keys get `403 UNAUTHORIZED`.
+</Note>
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your organization API key.
+</ParamField>
+
+### Body Parameters
+
+<ParamField body="phone_number" type="string" required>
+  The number to verify, including the country code, for example `+15551234567`. A 10-digit US number is also accepted.
+</ParamField>
+
+### Response
+
+<ResponseField name="data.caller_id" type="object">
+  The pending caller ID record. Use `caller_id.id` to poll [Get Caller ID](/api-v1/get/agent-phone-plan-caller-ids-id).
+
+  <Expandable title="properties">
+    <ResponseField name="id" type="string">
+      Unique identifier for this caller ID.
+    </ResponseField>
+    <ResponseField name="phone_number" type="string">
+      The normalized number in E.164 format.
+    </ResponseField>
+    <ResponseField name="status" type="string">
+      `pending` while awaiting keypad entry.
+    </ResponseField>
+    <ResponseField name="is_default" type="boolean">
+      `false` until you enable it after verification completes.
+    </ResponseField>
+    <ResponseField name="verified_at" type="string | null">
+      `null` while pending.
+    </ResponseField>
+    <ResponseField name="created_at" type="string">
+      ISO 8601 timestamp when the verification hold started.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="data.validation_code" type="string">
+  The 6-digit code Twilio asks for on the verification call. Show this to the owner before they answer.
+</ResponseField>
+
+<ResponseField name="errors" type="null | array">
+  `null` on success.
+</ResponseField>
+
+<RequestExample>
+```bash cURL
+curl -X POST https://api.bland.ai/v1/agent/phone_plan/caller_ids \
+  -H "authorization: <org-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "phone_number": "+15551234567"
+  }'
+```
+</RequestExample>
+
+<ResponseExample>
+```json Created (201)
+{
+  "data": {
+    "caller_id": {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "phone_number": "+15551234567",
+      "status": "pending",
+      "is_default": false,
+      "verified_at": null,
+      "created_at": "2026-12-04T12:00:00.000Z"
+    },
+    "validation_code": "482913"
+  },
+  "errors": null
+}
+```
+
+```json Invalid or unsupported number (400)
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "UNSUPPORTED_COUNTRY",
+      "message": "Your plan can call from numbers in US, CA only."
+    }
+  ]
+}
+```
+
+```json Active plan required (403)
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "PLAN_REQUIRED",
+      "message": "Calling from your own number needs an active Agent Phone Plan."
+    }
+  ]
+}
+```
+
+```json Number unavailable or limit reached (409)
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "CALLER_ID_LIMIT",
+      "message": "You can verify up to 3 numbers. Remove one to add another."
+    }
+  ]
+}
+```
+
+```json Too many attempts (429)
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "TOO_MANY_ATTEMPTS",
+      "message": "This number was called too many times for verification. Try again in an hour."
+    }
+  ]
+}
+```
+</ResponseExample>
