@@ -4,11 +4,16 @@ title: "Web Chat Widget"
 
 <video 
   controls
+  aria-label="Video: the Bland web chat widget answering a visitor's question"
   style={{ width: "100%", borderRadius: "0.5rem" }}
   src="/tutorials/tutorials-assets/final_web_chat_video.mp4"
 >
   <track kind="captions" />
 </video>
+
+<Accordion title="Video description">
+The video shows the Bland chat widget open on a website called Bland University. The agent, Blandie, welcomes the visitor and offers to help. The visitor asks "Hey Blandie! What's a webhook", and the agent explains that a webhook is like an API that performs external actions during a call, such as reserving an appointment or looking up information, and offers to explain how webhooks work with Conversational Pathways. The visitor replies "Thank you!" and the agent asks what else they would like to know.
+</Accordion>
 
 In just a few minutes, you'll learn how to add powerful AI chat capabilities to enhance your user experience. You can set up the agent with a pathway ID or use an agent prompt. To get started with creating a widget, head over to our [Bland Dashboard](https://app.bland.ai/dashboard/web-widget).
 
@@ -31,11 +36,16 @@ Here is a quick video tutorial of how to create and configure a new web widget o
 
 <video 
   controls
+  aria-label="Video: creating and configuring a web chat widget"
   style={{ width: "100%", borderRadius: "0.5rem" }}
   src="/tutorials/tutorials-assets/widget_overview.mp4"
 >
   <track kind="captions" />
 </video>
+
+<Accordion title="Video description">
+The video shows the Web Widget page. On the Settings tab, the user adds an allowed domain, selects the pathway "Chat widget demo" and the voice June, and picks the user message color with a color picker while the chat preview on the right updates. On the Dimensions tab, the user adjusts sliders for the widget logo, the widget button and the chat panel. After the user saves the widget, a "Widget created successfully" message appears and the embed code snippet becomes available on the Settings tab.
+</Accordion>
 
 **Passing Additional Data (Optional)**
 
@@ -63,11 +73,16 @@ When using pathways in your widget, you can create custom components that displa
 
 <video 
   controls
+  aria-label="Video: adding a custom component to a web chat widget"
   style={{ width: "100%", borderRadius: "0.5rem" }}
   src="/tutorials/tutorials-assets/widget_components.mp4"
 >
   <track kind="captions" />
 </video>
+
+<Accordion title="Video description">
+The video shows the Custom Components tab of the Web Widget page. The user creates a component for the pathway node "Choose doctor", with an iframe URL and a height of 280 pixels, and saves it. In the chat preview, the agent asks for the visitor's name and the kind of doctor they want, and the visitor replies "My name is James. I want to book an appointment with a GP". The widget then shows doctor cards from the custom component, each with a Choose button. The visitor chooses Dr. John Doe and the agent continues booking the appointment.
+</Accordion>
 
 ### Passing data to custom components
 You can send agent variables to your custom components to personalize the user experience. These variables are passed as query parameters to your iframe URL.
@@ -121,6 +136,7 @@ The chat widget can be customized using the following configuration options:
 | `request_data` | string | - | A record of variables you want to pass to the agent |
 | `default_chat` | boolean | false | If true, the widget will open on the chat by default instead of the channel menu |
 | `auto_open` | boolean | false | If true, the widget opens automatically when the page loads. See [Opening the widget on page load](#opening-the-widget-on-page-load) |
+| `auto_open_message` | string | - | With `auto_open: true`, shows a small popup with this message and a Text chat button instead of opening the full panel. Empty or whitespace-only messages keep the usual behavior |
 | `persist_open` | boolean | false | If true, the widget stays open when the visitor moves to another page on your site. See [Keeping the widget open across pages](#keeping-the-widget-open-across-pages) |
 | `visitor_id` | string | - | Use a custom visitor ID to identify the user vs the default cookie based visitor ID, which expires after 1 week |
 | `enable_widget_state_events` | boolean | false | Emits `bland_widget_state_change` window events on open/close/resize, enabling parent page coordination in embedded setups |
@@ -141,7 +157,21 @@ window.blandSettings = {
 
 The widget opens the same way it does when a visitor selects the launcher. If `default_chat` is on, it opens directly in the chat. Otherwise, it shows the channel menu.
 
-If you also set `persist_open`, the visitor's saved choice wins. A visitor who closes the widget stays closed on later pages. On a first visit, the widget still opens automatically.
+To show a small popup instead of the full panel, add `auto_open_message`:
+
+```html
+<script>
+window.blandSettings = {
+    widget_id: "WIDGET_ID",
+    auto_open: true,
+    auto_open_message: "Have a question? Chat with us."
+};
+</script>
+```
+
+The popup shows your message as plain text, a close control, and a **Text chat** button. It has no voice option. Selecting **Text chat** or the launcher opens the full chat and starts the conversation. Closing the popup leaves only the launcher. Clicking elsewhere on the page does not dismiss the popup. The message has no effect when `auto_open` is off.
+
+If you also set `persist_open`, the visitor's saved choice wins. A visitor who closes the popup or full panel stays closed on later pages in the same tab. A saved open chat restores instead of showing the popup. On a first visit, the popup or panel still opens automatically.
 
 ### Keeping the widget open across pages
 
