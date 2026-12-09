@@ -14,14 +14,16 @@ A verified caller ID is for outbound voice caller ID only. Bland does not host t
 
 ### Limits
 
-- **Up to 3 numbers per organization**, counting verified numbers and active pending attempts.
+- **One number per organization.** A verified number or a verification in progress takes your organization's one slot (`409 CALLER_ID_LIMIT`). To use a different number, remove the current one with [Remove Caller ID](/api-v1/delete/agent-phone-plan-caller-ids-id) first.
+- **One switch every 30 days.** After your organization verifies a number, it waits 30 days from that verification before it can verify a different one (`429 REPLACEMENT_TOO_SOON`). Verifying the same number again isn't a switch.
 - **15-minute verification window.** A pending verification holds the number for 15 minutes. Retrying a number your organization already has pending reuses the same `id` and refreshes the 15-minute hold.
-- **One organization per number.** Numbers hosted by Bland, already held by another organization, or already verified through another path return `409`.
-- **Call rate limits.** At most 3 verification calls per phone number per hour (across all organizations) and 10 verifications per organization per day (`429 TOO_MANY_ATTEMPTS`).
-- **Plan countries only.** The number must belong to a country covered by your [Agent Phone Plan](/platform/agent-phone-plan) (US and Canada).
+- **One organization per number.** A number Bland already hosts returns `409 HOSTED_NUMBER`: attach it to your agent instead. A number another organization holds, or one already verified through another path, returns `409 NUMBER_IN_USE`.
+- **Call rate limits.** At most 3 verification calls per phone number per hour and 5 per day (across all organizations), 10 verifications per organization per day, and 20 phone number checks per organization per day (`429 TOO_MANY_ATTEMPTS`).
+- **Plan countries only.** The number must belong to a country covered by your [Agent Phone Plan](/platform/agent-phone-plan) (US and Canada). Premium-rate and shared-cost numbers can't be used.
+- **Number screening.** Before calling the number, Bland runs the same phone checks it uses at signup. A number that fails them returns `400 NUMBER_NOT_ALLOWED`. If the number is yours, contact support.
 
 <Note>
-Requires an organization API key or dashboard session belonging to an **owner** or **admin**, and an active [Agent Phone Plan](/platform/agent-phone-plan). Personal account keys get `403 UNAUTHORIZED`.
+Requires an organization API key or dashboard session belonging to an **owner** or **admin**, and an active [Agent Phone Plan](/platform/agent-phone-plan). Calling from your own number must also be available for your organization (`403 FEATURE_DISABLED` otherwise). Personal account keys get `403 UNAUTHORIZED`.
 </Note>
 
 ### Headers
@@ -70,6 +72,25 @@ Requires an organization API key or dashboard session belonging to an **owner** 
 <ResponseField name="errors" type="null | array">
   `null` on success.
 </ResponseField>
+
+### Errors
+
+| Status | Error                       | Meaning                                                                                                   |
+| ------ | --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 400    | `INVALID_PHONE_NUMBER`      | `phone_number` is missing or isn't a valid number.                                                        |
+| 400    | `UNSUPPORTED_COUNTRY`       | The number is outside your plan's countries.                                                              |
+| 400    | `UNSUPPORTED_NUMBER_TYPE`   | The number is premium-rate or shared-cost.                                                                |
+| 400    | `NUMBER_NOT_ALLOWED`        | The number failed Bland's phone checks. If it's yours, contact support.                                   |
+| 403    | `PLAN_REQUIRED`             | Your organization has no active Agent Phone Plan.                                                         |
+| 403    | `FEATURE_DISABLED`          | Calling from your own number isn't available for your organization yet.                                   |
+| 409    | `HOSTED_NUMBER`             | Bland already hosts this number. Attach it to your agent instead.                                         |
+| 409    | `NUMBER_IN_USE`             | Another organization holds this number, or it was already verified through another path.                  |
+| 409    | `ALREADY_VERIFIED`          | Your organization already verified this number.                                                           |
+| 409    | `CALLER_ID_LIMIT`           | Your organization already has a caller ID. Remove it before you verify a different number.                |
+| 429    | `REPLACEMENT_TOO_SOON`      | Your organization verified a different number in the last 30 days. The message says when you can switch.  |
+| 429    | `TOO_MANY_ATTEMPTS`         | A call or number-check limit was reached. The message says when to try again.                             |
+| 502    | `VERIFICATION_CHECK_FAILED` | Bland couldn't finish its checks on the number right now. Try again.                                      |
+| 502    | `VERIFICATION_CALL_FAILED`  | Bland couldn't place the verification call. Check the number and try again.                               |
 
 <RequestExample>
 ```bash cURL
@@ -130,7 +151,7 @@ curl -X POST https://api.bland.ai/v1/agent/phone_plan/caller_ids \
   "errors": [
     {
       "error": "CALLER_ID_LIMIT",
-      "message": "You can verify up to 3 numbers. Remove one to add another."
+      "message": "Your account already has a caller ID number. Remove it before you verify a different one."
     }
   ]
 }
