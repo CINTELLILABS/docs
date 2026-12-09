@@ -1,6 +1,6 @@
 ---
 title: "Dispositions"
-description: "Decide what you want to know about every conversation, and have the answers delivered to your webhook after each call."
+description: 'Review call scoring, define custom outcomes, and deliver disposition results to your webhook.'
 ---
 
 If you've ever wanted to know how every call went without listening to a single one, that's what dispositions are for.
@@ -24,7 +24,7 @@ A greyed row you can't click means the organization isn't on an enterprise plan.
 ## Prerequisites
 
 - An agent that has taken real calls, from [Agent builder](/agents/agent-builder)
-- A [post-call webhook](/tutorials/post-call-webhooks) already configured, since that's where results arrive
+- A [post-call webhook](/tutorials/post-call-webhooks) if you want results delivered to your own system
 - An owner, admin, operator or prompter role to create and edit a disposition. Publishing, rolling back, disabling or deleting one needs an owner, admin or operator role. A viewer can read dispositions and nothing more. See [Roles and permissions](/platform/roles-and-permissions)
 
 ## Where dispositions live
@@ -35,11 +35,39 @@ There's also no environment selector on this page. A published disposition runs 
 
 {/* IMAGE: the Dispositions page inside an agent, showing the list and the New disposition action. */}
 
+## Call scoring
+
+<Info>
+  **Enterprise feature.** Call Scoring requires an Enterprise plan and scoring enabled for your agent. If it is unavailable in your workspace, contact your Account Executive.
+</Info>
+
+Open the built-in **Conversation Scoring** disposition. It grades completed voice, SMS, and web conversations as **Good** or **Bad**. Its default values tell you whether the caller accomplished their goal, whether their sentiment worsened, and what went wrong on an unsuccessful call.
+
+### Add a custom outcome
+
+The built-in values have fixed definitions. If your team has its own criteria, open **Custom outcomes** on the scorecard, when available. Give each outcome a name and key, then describe when it applies and what counts as a pass or failure.
+
+| Field | Example |
+| --- | --- |
+| Name | Confirmed the corrected address |
+| Key | `confirmed_corrected_address` |
+| Applies when | The caller changes the delivery address. |
+| Pass | The agent reads back the new address and the caller confirms it. |
+| Fail | The agent finishes the change without confirming the new address. |
+
+Mark the outcome **Required** if failing it should make the conversation **Bad** even when Bland's default score is **Good**. Select **Save**. Completed conversations keep their original criteria and results. To receive scores at your webhook, turn on **Include conversation scoring in webhooks**.
+
+### Review or correct a grade
+
+Open a scored conversation in [Conversations](/agents/conversations) and select its verdict. Compare the outcome with the relevant exchange. For the delivery example, check which address the agent actually confirmed. For custom outcomes, **Off** means the outcome produced no value, and **Not scored** means an error prevented scoring.
+
+If you have permission to correct a grade, choose the **Outcome** and select **Submit correction**. The original grade stays alongside your correction. To investigate the same failure across several conversations, see [Self-Improving Agents](/agents/self-improving-agents).
+
 ## What a disposition is made of
 
 A disposition is a set of values. Each value is one thing you want to know, and each one names where its answer comes from.
 
-There are four sources, and picking the right one is most of the work:
+There are five sources, and picking the right one is most of the work:
 
 | Source | Use it when | Where it comes from |
 | --- | --- | --- |
@@ -47,12 +75,13 @@ There are four sources, and picking the right one is most of the work:
 | Pathway variable | Your agent already extracts this during the call | An extraction configured on this agent, rerun after the call |
 | Extractor | You want structured data the agent wasn't already collecting | An extractor you create from Add value, under Variables |
 | Custom code | The answer is a calculation, or it has to reach your systems | JavaScript you write |
+| Custom logic | You want one outcome label per call, decided by if/then rules | Rules you write, with no code and no model. See [Custom logic](/agents/custom-logic) |
 
 A pathway variable is re-extracted, not read back. Dispositions run their own extraction against the corrected post-call transcript, built from the variable's name, its configured prompt and its output schema. The answer can differ from what you saw during the call, and usually it's better.
 
 The screen calls that a frozen prompt, because the name, the prompt and the schema are copied onto the value when you add it. Editing the variable in [Agent builder](/agents/agent-builder) doesn't change what the disposition reruns, so to pick up a change, remove the value and add it again.
 
-Custom code always runs last, after every other value has finished, and it can take their results as inputs. It can't take another custom code value as an input.
+Custom code runs after the judge and variable values have finished, and it can take their results as inputs. It can't take another custom code value as an input. Custom logic runs after that, so its rules can read every other value.
 
 ## Build one
 
@@ -143,6 +172,24 @@ Publishing freezes the current draft as an immutable version, and that version i
 The publish drawer estimates the cost per call before you commit, and you can't publish a disposition with no values.
 
 To stop one, open **Advanced**, find Pause runs and press **Disable disposition**. The disposition stops running on new calls, and calls in progress finish as they are. Your draft, values and history all stay. Publishing turns it back on.
+
+## Run it on past calls
+
+A published disposition can also run on calls the agent already took. That's a backfill.
+
+Open Advanced, find Run on past conversations and press **Backfill disposition**. Choose a time window of up to 92 days, or pick up to 500 specific conversations. Then press **Run**.
+
+To backfill as you publish, turn on Run on past conversations in the publish drawer and press **Publish and run**.
+
+<Warning>
+A backfill bills exactly like a production run. To price one first, use [Estimate Disposition Cost](/api-v2/post/agents-id-dispositions-disposition-id-estimates).
+
+It doesn't send webhooks. Results show up in [Conversations](/agents/conversations), replacing the call's earlier result for that disposition.
+</Warning>
+
+Calls this version already completed are skipped. One backfill per version runs at a time, and it stops after 24 hours, keeping whatever finished.
+
+To run one from the API, see [Create Disposition Backfill](/api-v2/post/agents-id-dispositions-disposition-id-backfills).
 
 ## Read the results
 

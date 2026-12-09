@@ -1,11 +1,11 @@
 ---
 title: 'Evaluations'
-description: 'Score an agent before it ships: write a judge, build a simulation, read a run, and make a passing run a condition of promotion'
+description: 'Write judges, test your agent with text and voice simulations, and require passing evaluations before promotion.'
 ---
 
-An evaluation is a judge reading a conversation and saying whether the agent did the thing you wanted.
+An evaluation uses a judge to check whether your agent did what you wanted in a conversation.
 
-Three objects do the work. A judge scores a conversation. A simulation is a simulated caller that produces conversations. A run plays simulations against your agent and, when you add judges, scores the conversations. A simulation carries no judges of its own; you pick them, if any, when you start a run.
+A test case describes the caller and what they want. A run uses that case to produce a conversation with your agent. Add a judge when you want a verdict, or run the case on its own to inspect the conversation.
 
 ## Prerequisites
 
@@ -14,7 +14,7 @@ Three objects do the work. A judge scores a conversation. A simulation is a simu
 
 ## Where evaluations live
 
-Inside an agent, Evaluations is under Validate, with three tabs: Judges, Simulations and Runs.
+Inside an agent, open **Validate → Evaluations**. Use **Judges** to define what to grade, **Simulations** to create test cases, and **Runs** to review the conversations they produce.
 
 <Note>
 Searching for evals? That is this page. The word is still in the URL, which reads `/judges` rather than `/evaluations`.
@@ -79,42 +79,45 @@ When you have corrected the verdicts you disagree with, select **Align with AI**
 
 Alignment always lands in the draft. Nothing changes for live runs until you publish the judge.
 
-## Create a simulation
+## Write a test case
 
-On the Simulations tab, **Create simulation** asks what kind of simulation you want:
+Under **Evaluations → Simulations**, select **Create simulation**. Choose **Text-based** to test what the agent says or does across a series of turns. Choose **Voice** to hear how the agent handles interruptions, pauses, and changes in line quality.
 
-- **Text-based** runs fast, high-volume tests of your agent's logic and responses without generating audio.
-- **Voice**, in beta, tests your agent in realistic spoken conversations.
+### Text simulations
 
-Then set a **Simulation name**, an optional **Description**, and the instructions for the simulated user. A text-based simulation calls them **User instructions** and a voice simulation calls them **Caller instructions**. Either way, describe the user's behavior, their goal and what they know. A voice simulation also has an **Interruptions** setting and, under **Advanced**, an optional **Voice reference**. **Save** finishes it.
+A text simulation exchanges written turns with your agent. For example, can the agent update an address when the customer first gives apartment 14 and then corrects it to apartment 40?
 
-To start from your own traffic, use **Generate from call** on a new simulation. Pick a conversation, or paste its ID, and Bland drafts the caller instructions from it. Review and edit the draft before you save.
+1. Choose **Text-based** and give the simulation a name.
+2. In **User instructions**, describe what the simulated user knows and what they want. For the address test, ask the user to give the first number, correct it in the next turn, then ask which apartment the agent saved. You can also select **Generate from call** and edit the drafted instructions.
+3. Save the case. When you [run it](#run-them), choose the channel and optionally add a judge to check whether the agent confirmed apartment 40. Read the transcript to see which number the agent used.
 
-When you generate simulations from several conversations at once, Bland drafts one simulation per call, up to 50 calls, one call at a time. Each draft gets a short name that describes what happened on the call. Names are unique, so you can save every draft without renaming it. If some calls fail, Bland keeps the drafts that succeeded and lists each failed call with its error.
+For programmatic tests that check a transcript, an extracted value, or a visited pathway node, see [Scenarios in the Agent Testing API](/tutorials/scenarios).
 
-**Run** on a saved simulation opens the Runs tab with the **Create run** dialog already filled in with that simulation.
+### Voice simulations
+
+<Info>
+  **Enterprise feature.** Voice simulations require an Enterprise plan. If they are unavailable in your workspace, contact your Account Executive.
+</Info>
+
+A simulated caller speaks with a saved version of your agent without dialing a phone number. In the address test, listen for what happens when the caller interrupts the readback. Does the agent pause long enough to hear the corrected apartment number?
+
+1. Choose **Voice** in **Create simulation**.
+2. Give the simulation a name and write **Caller instructions**. For example, ask the caller to give apartment 14, interrupt the agent's readback to correct it to apartment 40, then ask which number the agent saved. To draft the instructions from a real conversation, select **Generate from call** and review the draft.
+3. Set **Interruption likelihood**, **Phone-line difficulty**, and **Maximum duration (seconds)**. For the address correction, start with a clear line so you can hear whether the agent stops speaking. Save the simulation.
 
 ## Run them
 
-The **Create run** dialog is a table with one row per simulation and the columns **Simulation**, **Configuration**, **Judges (optional)** and **Conversations**. **Add simulation** adds a row, and you can duplicate or remove rows. Pick the simulation for each row, how many conversations it should produce, and any judges, then start the run.
+Open a saved simulation and select **Run**. Choose the agent version, a saved configuration or **No configuration**, and how many conversations to run. If your case depends on a tool, supply the response the agent should receive during the test.
 
-Rows start with no judges. A run without judges still produces conversations, and you can open each one to read its transcript. Runs lists these conversation-only runs alongside scored ones.
+Add a judge if you want the conversation graded. For the address correction, a judge might ask, "Did the agent confirm apartment 40 after the caller corrected it?" Acknowledge the billing notice and select **Start run**. If voice is unavailable, the setup panel shows the reason.
 
-A voice run uses voice simulations in every row, so text and voice cannot mix in one run. It needs an **Agent version** selected, and its conversations run one at a time in the order shown. While a voice call is active, you can follow it in a side pane with speaker waveforms, captions and the agent's current pathway.
-
-<Warning>
-A run you start here is stored in your browser, not on Bland.
-
-Your teammates cannot see it, and neither can you from another machine or another browser. Only the runs that happen as part of a publish are kept on the server.
-</Warning>
-
-The run uses the agent version you pick in the dialog.
+A run uses either text or voice simulations, not both. Voice conversations run one at a time in the order shown.
 
 ## Read a run
 
-A conversation passes only if **every** judge passed it. A judge that could not tell counts against it here.
+Open the conversation in **Runs**. For a voice simulation, read the transcript to see which address the agent confirmed. While a voice conversation is in progress, you can follow it live in a side pane. When a recording is available, listen at the correction to hear whether the agent talked over the caller. To check a fix, repeat the case against the revised agent version with the same caller settings and judge.
 
-A run without judges shows its conversations and transcripts but no verdicts.
+When you attach judges, a conversation passes only if **every** judge passed it. A judge that could not tell counts against it here.
 
 This is worth holding onto, because the promotion gate scores the same run differently: there, each judge is scored on its own, across conversations. So a run can show failed conversations in the results and still clear the gate.
 
@@ -122,7 +125,7 @@ This is worth holding onto, because the promotion gate scores the same run diffe
 
 An evaluation becomes a gate from the agent's Environments tab rather than from this page. The Evaluations card sits between Development and Staging, and **Add evaluations** opens the picker.
 
-Attach the judges you want, up to five simulations, and choose **1**, **3** or **5** conversations per simulation.
+Attach the judges you want, up to five test cases, and choose **1**, **3** or **5** conversations per test case.
 
 <Warning>
 Attaching a judge makes it required by default. Clear **Req'd** on the row to make it advisory instead.
@@ -141,14 +144,14 @@ Conversations where the judge could not reach a verdict are left out of the shar
 <Note>
 You cannot change the half. It is fixed, so there is no target-rate setting to look for.
 
-What you choose is how many conversations each simulation produces, and the options are odd numbers for a reason: with 3 or 5, a tie cannot happen.
+What you choose is how many conversations each test case produces, and the options are odd numbers for a reason: with 3 or 5, a tie cannot happen.
 </Note>
 
 ## Simulation
 
-**Simulation**, in the builder under Testing, runs one conversation against a simulation so you can watch the agent handle it.
+**Simulation**, in the builder under Testing, runs one conversation against a test case so you can watch the agent handle it.
 
-It is the same machinery, used for looking rather than scoring. Those conversations are not kept and never appear in Runs.
+To repeat a spoken test across versions, save a [voice simulation](#voice-simulations).
 
 ## Score calls after they end
 
@@ -183,9 +186,6 @@ To re-run the same set of judges over time, save it as a [workbench setup](/api-
 ## Common failures
 
 <AccordionGroup>
-  <Accordion title="A run I started yesterday is gone">
-    Manual runs are stored in the browser that started them. A different machine, a different browser, or cleared site data all lose them. Runs attached to a publish are on the server and survive.
-  </Accordion>
 
   <Accordion title="The results show failures but promotion went through">
     The two screens score differently. Results fail a conversation if any judge failed it; the gate scores each judge across conversations and passes at half or more. Both numbers are right, and they answer different questions.
@@ -202,6 +202,7 @@ To re-run the same set of judges over time, save it as a [workbench setup](/api-
   <Accordion title="Promote looks enabled but does nothing">
     A required evaluation failed. The button dims rather than disabling, and the reason is on hover.
   </Accordion>
+
 </AccordionGroup>
 
 ## Next steps
@@ -214,7 +215,7 @@ To re-run the same set of judges over time, save it as a [workbench setup](/api-
     Change the agent the judges keep failing.
   </Card>
   <Card title="Conversations" icon="comments" href="/agents/conversations">
-    Read the real calls a simulation was generated from.
+    Read the real calls a test case was generated from.
   </Card>
   <Card title="Testbed" icon="flask" href="/agents/testbed">
     Try an agent by hand before you score it.
