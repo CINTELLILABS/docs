@@ -1,0 +1,114 @@
+---
+title: "Update Caller ID"
+api: "PATCH https://api.bland.ai/v1/agent/phone_plan/caller_ids/{id}"
+description: "Choose whether your Agent Phone Plan calls show a verified number by default."
+---
+
+### Overview
+
+Makes a verified number the default caller ID for your [Agent Phone Plan](/platform/agent-phone-plan) calls, or stops using it. Calls placed without `from` then show this number instead of your plan number. Only one number is the default at a time, so turning one on turns off the previous one.
+
+An explicit `from` number on a call request, a warm-transfer redial, a bring-your-own-Twilio key (`encrypted_key`), or local dialing still takes precedence over the default.
+
+Only `verified` caller IDs can be set as the default (`409 NOT_VERIFIED`). Turning `is_default` on requires an active Agent Phone Plan (`403 PLAN_REQUIRED`), and calling from your own number must be available for your organization (`403 FEATURE_DISABLED`). Turning `is_default` off stays available even after the plan ends.
+
+<Note>
+Requires an organization API key or dashboard session belonging to an **owner** or **admin**.
+</Note>
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your organization API key.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  The caller ID's `id`.
+</ParamField>
+
+### Body Parameters
+
+<ParamField body="is_default" type="boolean" required>
+  `true` to show this number on calls placed without `from`. `false` to go back to your plan number.
+</ParamField>
+
+### Response
+
+<ResponseField name="data" type="object">
+  The updated caller ID record.
+
+  <Expandable title="properties">
+    <ResponseField name="id" type="string">
+      Unique identifier for this caller ID.
+    </ResponseField>
+    <ResponseField name="phone_number" type="string">
+      The number in E.164 format.
+    </ResponseField>
+    <ResponseField name="status" type="string">
+      `verified` (or `pending` / `expired` when setting `is_default` to `false`).
+    </ResponseField>
+    <ResponseField name="is_default" type="boolean">
+      The updated default setting.
+    </ResponseField>
+    <ResponseField name="verified_at" type="string | null">
+      ISO 8601 timestamp when verification completed.
+    </ResponseField>
+    <ResponseField name="created_at" type="string">
+      ISO 8601 timestamp when verification started.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="errors" type="null | array">
+  `null` on success.
+</ResponseField>
+
+<RequestExample>
+```bash Set as default
+curl -X PATCH https://api.bland.ai/v1/agent/phone_plan/caller_ids/33333333-3333-4333-8333-333333333333 \
+  -H "authorization: <org-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "is_default": true
+  }'
+```
+
+```bash Turn off default
+curl -X PATCH https://api.bland.ai/v1/agent/phone_plan/caller_ids/33333333-3333-4333-8333-333333333333 \
+  -H "authorization: <org-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "is_default": false
+  }'
+```
+</RequestExample>
+
+<ResponseExample>
+```json Updated (200)
+{
+  "data": {
+    "id": "33333333-3333-4333-8333-333333333333",
+    "phone_number": "+15551234567",
+    "status": "verified",
+    "is_default": true,
+    "verified_at": "2026-12-04T12:01:15.000Z",
+    "created_at": "2026-12-04T12:00:00.000Z"
+  },
+  "errors": null
+}
+```
+
+```json Not verified yet (409)
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "NOT_VERIFIED",
+      "message": "Finish verifying this number before calling from it."
+    }
+  ]
+}
+```
+</ResponseExample>

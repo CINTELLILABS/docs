@@ -1,0 +1,85 @@
+---
+title: "Remove Caller ID"
+api: "DELETE https://api.bland.ai/v1/agent/phone_plan/caller_ids/{id}"
+description: "Remove a verified caller ID, or an expired verification, from your organization."
+---
+
+### Overview
+
+Removes a caller ID from your organization. Your calls stop showing it right away. If it was the default, calls placed without `from` show your plan number again. You can verify the number again later.
+
+A verification that is still in progress cannot be removed until it finishes or expires 15 minutes after it started (`409 VERIFICATION_IN_PROGRESS`).
+
+Removing a caller ID stays available even after your [Agent Phone Plan](/platform/agent-phone-plan) ends.
+
+Removing a number frees your organization's one caller ID slot. Verifying a different number afterward is limited to once every 30 days from your last verification (see [Verify Caller ID](/api-v1/post/agent-phone-plan-caller-ids)).
+
+If Bland can't reach the carrier, the caller ID is kept and you get `502 REMOVE_FAILED` or `502 VERIFICATION_CHECK_FAILED`. Try again.
+
+<Note>
+Requires an organization API key or dashboard session belonging to an **owner** or **admin**.
+</Note>
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your organization API key.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  The caller ID's `id`.
+</ParamField>
+
+### Response
+
+<ResponseField name="data.removed" type="boolean">
+  `true` once the caller ID is removed.
+</ResponseField>
+
+<ResponseField name="errors" type="null | array">
+  `null` on success.
+</ResponseField>
+
+<RequestExample>
+```bash cURL
+curl -X DELETE https://api.bland.ai/v1/agent/phone_plan/caller_ids/33333333-3333-4333-8333-333333333333 \
+  -H "authorization: <org-api-key>"
+```
+</RequestExample>
+
+<ResponseExample>
+```json Removed (200)
+{
+  "data": {
+    "removed": true
+  },
+  "errors": null
+}
+```
+
+```json Verification still in progress (409)
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "VERIFICATION_IN_PROGRESS",
+      "message": "This number is still being verified. You can remove it once it's verified, or after the verification expires 15 minutes after it started."
+    }
+  ]
+}
+```
+
+```json Not found (404)
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "NOT_FOUND",
+      "message": "This number isn't one of your caller IDs."
+    }
+  ]
+}
+```
+</ResponseExample>
