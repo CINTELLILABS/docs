@@ -6,11 +6,7 @@ description: "Get your organization's Model Garden training consent, current run
 
 ## Overview
 
-<Note>
-  Access is enabled per account. Contact your Bland representative. Without access, every Model Garden endpoint returns `403` with the error `FEATURE_DISABLED`.
-</Note>
-
-Returns your organization's training state in one object: the consent in effect, the run in progress, the newest run, and whether the monthly schedule is on.
+Returns your organization's training state in one object: the consent in effect, the run in progress, the newest run, whether the monthly schedule is on, and the saved model name and call selection method. For the full saved settings, see [Get Training Settings](/api-v1/get/studio-training-settings).
 
 Training is started and managed in the dashboard, and these endpoints only read it.
 
@@ -37,7 +33,7 @@ Every response is a JSON object with `data` and `errors`. On success, `errors` i
 
   <Expandable title="training state fields">
     <ResponseField name="schedule.monthly" type="boolean">
-      `true` when your organization's monthly training schedule is on.
+      `true` when your organization's monthly training schedule is on. Bland creates the schedule when the first run starts. The saved `monthly` setting in [Get Training Settings](/api-v1/get/studio-training-settings) controls whether the schedule can start runs.
     </ResponseField>
 
     <ResponseField name="can_manage" type="boolean">
@@ -46,6 +42,14 @@ Every response is a JSON object with `data` and `errors`. On success, `errors` i
 
     <ResponseField name="wording_version" type="string">
       The version of the training consent text in use now. A new run can start only when `consent.wording_version` matches it.
+    </ResponseField>
+
+    <ResponseField name="model_name" type="string | null">
+      The name your organization saved for its trained model. `null` until an owner or admin saves one when they start a run in the dashboard.
+    </ResponseField>
+
+    <ResponseField name="selection_method" type="string">
+      How runs choose the calls they train on. `automatic` (the default) or `manual`. See [Get Training Settings](/api-v1/get/studio-training-settings).
     </ResponseField>
 
     <ResponseField name="consent" type="object">
@@ -140,7 +144,7 @@ Every response is a JSON object with `data` and `errors`. On success, `errors` i
   `null` on success.
 </ResponseField>
 
-A field with no value is left out. Bland never returns `null` inside a training run.
+A field with no value is left out. The one exception is `model_name`, which is `null` until it is saved. Bland never returns `null` inside a training run.
 
 ### Errors
 
@@ -192,6 +196,8 @@ print(response.json()["data"])
     },
     "can_manage": false,
     "wording_version": "2026-12-03",
+    "model_name": "Front desk",
+    "selection_method": "automatic",
     "consent": {
       "id": "e1d2c3b4-a5f6-4e7d-8c9b-0a1f2e3d4c5b",
       "wording_version": "2026-12-03",
