@@ -1,0 +1,684 @@
+---
+title: "Oatmeal (WebSocket)"
+description: "Talk to Oatmeal, the Model Garden model that plays a caller, in a live voice conversation over one WebSocket."
+---
+
+## Overview
+
+```text
+wss://api.bland.ai/v1/oatmeal
+```
+
+Oatmeal is the Model Garden model that plays a phone caller. You give it a persona prompt, stream your agent's audio to it, and it answers as that caller. Its speech and a transcript of its words come back on the same connection. Use it to test a voice agent against a realistic caller before real callers reach it.
+
+Events follow the names and shapes of the OpenAI Realtime API. The differences that matter are noted on this page.
+
+<Note>
+  Access is enabled per account. Contact your Bland representative to turn it on. Without access, the connection is refused with `not_enabled`.
+</Note>
+
+<CardGroup cols={2}>
+  <Card title="Model Garden overview" icon="seedling" href="/tts/model-garden">
+    What the Model Garden is and how access works.
+  </Card>
+  <Card title="Save personas" icon="user" href="/api-v1/get/studio-personas">
+    Store callers and reuse their instructions in a session.
+  </Card>
+</CardGroup>
+
+To turn text into speech instead, use [Realtime Speech (WebSocket)](/api-v2/post/tts-ws).
+
+## Authentication
+
+Credentials are checked in this order:
+
+1. `Authorization: Bearer <api_key>` for server-side clients. A bare `Authorization: <api_key>` value is also accepted.
+2. `Sec-WebSocket-Protocol` for clients that cannot set headers. Offer `realtime` together with `openai-insecure-api-key.<api_key>` or `bland.api_key.<api_key>`. The server selects `realtime`.
+
+A key in the URL is not accepted. Use a full-access API key: a [restricted API key](/api-v1/post/keys-create#restricted-keys) is refused with `auth_failed`.
+
+<Warning>
+  Never put an API key in browser code that you ship to users. Open the connection from your server.
+</Warning>
+
+A request with no credentials is rejected before the WebSocket opens. Server-side clients receive HTTP `401` with code `AUTH_REQUIRED`. Browsers only report that the connection failed.
+
+An invalid key is rejected after the upgrade with an `error` event (code `auth_failed`) and close code `1008`.
+
+<ParamField query="model" type="string">
+  Optional. The path already selects the model. If you send it, it must be `oatmeal`.
+</ParamField>
+
+## Framing
+
+- Client and server messages are JSON text frames. Audio travels as base64 inside them.
+- A binary frame closes the connection with code `1003`.
+- Every server event has a unique `event_id`. If you set `event_id` on a client event, an error caused by that event returns it in `error.event_id`.
+
+| Format | Details |
+| --- | --- |
+| `audio/pcm` | 16-bit little-endian PCM, 24 kHz, mono. The default for input and output. |
+| `audio/pcmu` | G.711 mu-law, 8 kHz, mono. |
+
+## Session lifecycle
+
+1. **Connect.** Bland checks your key, access, account, and limits. A refusal sends an `error` event and closes the socket.
+2. **Receive `session.created`.** The 10-minute session clock starts now. Messages you send earlier are held, so you can send `session.update` as soon as the socket opens.
+3. **Send one `session.update`** with the persona `instructions` and audio formats. Wait for `session.updated`.
+4. **Stream your agent's audio** with `input_audio_buffer.append`. The first append starts the model.
+5. **Receive events.** The caller's speech arrives as `response.*` events. Your agent's speech is reported as `input_audio_buffer.speech_started` and `input_audio_buffer.speech_stopped`.
+6. **End.** Close the socket when the conversation is over. After 10 minutes the server ends the session with `session_expired`.
+
+The caller waits for your agent to speak first. If your agent greets callers, send that greeting audio.
+
+### Configuration locks when audio starts
+
+The model starts on your first `input_audio_buffer.append`. If no audio arrives, it starts 300 ms after `session.created` or your last `session.update`. From then on, `instructions`, the voice, the audio formats, and `bland` settings are fixed. A `session.update` that changes them returns an `invalid_session` error. Open a new session to change them.
+
+### Your audio is the clock
+
+The model hears your audio in real time. Send it continuously at real-time pace, in chunks of 20 to 200 ms, including silence while your agent is quiet.
+
+- If your audio falls behind, the server fills the gap with silence. Audio that arrives later for that stretch is dropped.
+- Audio that arrives faster than real time waits up to 500 ms. Past that, the oldest audio is dropped.
+- Audio sent before the model is ready is dropped, except the last 200 ms.
+
+### Output audio arrives only during a response
+
+The server sends the caller's audio only while the caller speaks. Between utterances, no audio arrives. If you record the conversation, insert silence yourself to keep the timing: for example, pad the recording to the elapsed time at each `response.created`. The [examples](#examples) do this.
+
+## Client messages
+
+### `session.update`
+
+Send it once, right after the socket opens.
+
+```json
+{
+  "type": "session.update",
+  "session": {
+    "instructions": "Your name is Dana Reyes. You are calling the clinic to move your Thursday appointment to next week. You are in a hurry.",
+    "audio": {
+      "input": { "format": { "type": "audio/pcm", "rate": 24000 } },
+      "output": { "format": { "type": "audio/pcm", "rate": 24000 }, "voice": "default" }
+    },
+    "bland": { "interruption": 0.3 }
+  }
+}
+```
+
+<ParamField body="session.instructions" type="string">
+  The persona prompt the caller follows: who the caller is and why they are calling. Up to 20,000 characters. The Playground download in the Model Garden includes a prompt guide.
+</ParamField>
+
+<ParamField body="session.audio.input.format" type="object" default='{ "type": "audio/pcm", "rate": 24000 }'>
+  `{ "type": "audio/pcm", "rate": 24000 }` or `{ "type": "audio/pcmu" }`. For `audio/pcm`, `rate` is optional and must be `24000`.
+</ParamField>
+
+<ParamField body="session.audio.output.format" type="object" default='{ "type": "audio/pcm", "rate": 24000 }'>
+  Same choices as the input format. Set input and output separately.
+</ParamField>
+
+<ParamField body="session.audio.output.voice" type="string" default="default">
+  The only voice is `default`. The voice you hear can differ between sessions. Any other name is ignored without an error, and `session.updated` reports the voice in use.
+</ParamField>
+
+<ParamField body="session.bland.interruption" type="number" default="0">
+  From `0` to `1`: the share of your agent's turns the caller may cut into.
+</ParamField>
+
+<ParamField body="session.model" type="string">
+  Optional. If you send it, it must be `oatmeal`.
+</ParamField>
+
+The server replies with `session.updated`, which carries the full session in effect. Oatmeal has no tools and no text output. A non-empty `tools` array, `output_modalities` other than `["audio"]`, or `audio.input.turn_detection` set to `null` returns an `invalid_session` error.
+
+### `input_audio_buffer.append`
+
+```json
+{ "type": "input_audio_buffer.append", "audio": "<base64 audio>" }
+```
+
+<ParamField body="audio" type="string" required>
+  Standard, padded base64 in the session's input format. PCM must contain whole 16-bit samples. One message can be at most 256 KiB, which is about 4 seconds of 24 kHz PCM.
+</ParamField>
+
+### `input_audio_buffer.clear`
+
+Drops audio the server has not yet passed to the model. The server replies with `input_audio_buffer.cleared`.
+
+```json
+{ "type": "input_audio_buffer.clear" }
+```
+
+### `response.cancel`
+
+Ends the current response with status `cancelled`. The server stops sending that response's audio and transcript.
+
+```json
+{ "type": "response.cancel", "response_id": "resp_..." }
+```
+
+<ParamField body="response_id" type="string">
+  Optional. When present, it must match the active response.
+</ParamField>
+
+The caller decides by itself when to talk, so cancelling does not stop it from finishing the utterance. You stop receiving it. Stop your own playback as well. With no active response, the server returns `response_cancel_not_active`.
+
+### `conversation.item.truncate`
+
+Acknowledged with `conversation.item.truncated`, so clients that truncate on interruption keep working. Nothing changes: the model keeps no editable history.
+
+### Events that return an error
+
+`response.create` and `input_audio_buffer.commit` return `unsupported_event` because turns are automatic. `conversation.item.create`, `conversation.item.delete`, `conversation.item.retrieve`, and `output_audio_buffer.clear` also return `unsupported_event`. Any other unknown type returns `unknown_event`. The session stays open.
+
+## Server messages
+
+### `session.created` and `session.updated`
+
+`session.created` is the first event on every accepted connection. `session.updated` answers each valid `session.update`.
+
+```json
+{
+  "type": "session.updated",
+  "event_id": "event_...",
+  "session": {
+    "type": "realtime",
+    "object": "realtime.session",
+    "id": "sess_...",
+    "model": "oatmeal",
+    "output_modalities": ["audio"],
+    "instructions": "Your name is Dana Reyes. ...",
+    "audio": {
+      "input": {
+        "format": { "type": "audio/pcm", "rate": 24000 },
+        "transcription": null,
+        "noise_reduction": null,
+        "turn_detection": { "type": "server_vad" }
+      },
+      "output": { "format": { "type": "audio/pcm", "rate": 24000 }, "voice": "default", "speed": 1 }
+    },
+    "tools": [],
+    "tool_choice": "none",
+    "max_output_tokens": 12000,
+    "tracing": null,
+    "expires_at": 1765356000,
+    "bland": { "interruption": 0.3 }
+  }
+}
+```
+
+<ResponseField name="session.expires_at" type="integer">
+  Unix time in seconds when the session reaches its 10-minute limit.
+</ResponseField>
+
+<ResponseField name="session.audio.output.voice" type="string">
+  The voice in use. Always `default`.
+</ResponseField>
+
+### The caller's speech
+
+Each utterance the caller speaks is one response. Its events arrive in this order:
+
+1. `response.created`
+2. `response.output_item.added` and `conversation.item.added`
+3. `response.content_part.added`
+4. `response.output_audio.delta` and `response.output_audio_transcript.delta`, interleaved
+5. `response.output_audio.done`, `response.output_audio_transcript.done`, and `response.content_part.done`
+6. `response.output_item.done` and `conversation.item.done`
+7. `response.done`
+
+```json
+{
+  "type": "response.output_audio.delta",
+  "event_id": "event_...",
+  "response_id": "resp_...",
+  "item_id": "item_...",
+  "output_index": 0,
+  "content_index": 0,
+  "delta": "<base64 audio>"
+}
+```
+
+`response.output_audio_transcript.delta` carries the caller's words in `delta`. `response.output_audio_transcript.done` carries the full utterance in `transcript`.
+
+### `response.done`
+
+```json
+{
+  "type": "response.done",
+  "event_id": "event_...",
+  "response": {
+    "id": "resp_...",
+    "object": "realtime.response",
+    "status": "completed",
+    "status_details": null,
+    "output": [
+      {
+        "id": "item_...",
+        "object": "realtime.item",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [{ "type": "output_audio", "transcript": "Hi, I need to move my appointment." }]
+      }
+    ],
+    "usage": { "total_tokens": 98, "input_tokens": 42, "output_tokens": 56 }
+  }
+}
+```
+
+The `usage` object is shortened here. The full event also has `conversation_id`, `output_modalities`, `audio`, and token detail objects.
+
+<ResponseField name="response.status" type="string">
+  `completed`, `cancelled` (you sent `response.cancel`), or `failed` (the session ended while the caller was speaking). `status_details` gives the reason when the status is not `completed`.
+</ResponseField>
+
+<ResponseField name="response.usage" type="object">
+  Audio counted as tokens, for clients that expect them: one input token per 100 ms of your audio since the previous response, and one output token per 50 ms of this response's audio.
+</ResponseField>
+
+### Your agent's speech
+
+Bland detects speech in the audio you send and reports each stretch as a user item:
+
+1. `input_audio_buffer.speech_started`, with `audio_start_ms` and `item_id`
+2. `input_audio_buffer.speech_stopped`, with `audio_end_ms`
+3. `input_audio_buffer.committed`
+4. `conversation.item.added` and `conversation.item.done`
+
+Your audio is not transcribed, so user items carry `transcript: null`. Both sides can speak at once, so a user item can arrive while a response is in progress. `previous_item_id` gives the conversation order.
+
+### `error`
+
+```json
+{
+  "type": "error",
+  "event_id": "event_...",
+  "error": {
+    "type": "invalid_request_error",
+    "code": "invalid_session",
+    "message": "Tools are not supported on this model.",
+    "param": "session.tools",
+    "event_id": "your_event_id"
+  }
+}
+```
+
+<ResponseField name="error.code" type="string">
+  A code from [Error codes](#error-codes).
+</ResponseField>
+
+<ResponseField name="error.param" type="string | null">
+  The field that caused the error, when there is one.
+</ResponseField>
+
+<ResponseField name="error.event_id" type="string | null">
+  The `event_id` of the client event that caused the error, when you sent one.
+</ResponseField>
+
+## Error codes
+
+| Code | Scope | Meaning |
+| --- | --- | --- |
+| `AUTH_REQUIRED` | HTTP upgrade | No credential was sent. The server returns HTTP `401` without opening a WebSocket. |
+| `auth_failed` | Connection | The API key is invalid or restricted. Use a full-access key. |
+| `not_enabled` | Connection | Oatmeal is not enabled for this account. Contact your Bland representative. |
+| `model_not_found` | Connection | `?model=` names another model. Omit it or set it to `oatmeal`. |
+| `region_unavailable` | Connection | Oatmeal is not served in the region that took the connection. Contact your Bland representative if it persists. |
+| `user_banned`, `org_deleted`, `org_suspended`, `org_stripe_overdue` | Connection | The account cannot use the API in its current state. The message says why. |
+| `state_lookup_failed` | Connection | Bland could not verify the account state. Retry. |
+| `insufficient_credits` | Connection or session | The account is out of credits. During a session, this is checked once a minute. |
+| `model_version_unavailable` | Connection or session | Your organization's trained model version is not available right now. Retry later. |
+| `server_restarting` | Connection | The server is restarting. Reconnect. |
+| `rate_limited` | Connection or session | A [limit](#limits-and-concurrency) was reached. The message says how long to wait. |
+| `invalid_json` | Event | The frame is not valid JSON. |
+| `unknown_event` | Event | The event type is not part of the protocol. |
+| `unsupported_event` | Event | Oatmeal does not support this event. |
+| `invalid_audio` | Event | The audio is not standard base64, or PCM is not whole samples. |
+| `invalid_session` | Event | A `session.update` field is invalid, unsupported, or changed after audio started. `error.param` names the field, or `session` when a locked setting changed. |
+| `response_cancel_not_active` | Event | There is no active response, or `response_id` does not match it. |
+| `session_expired` | Session | The session reached 10 minutes. Open a new session. |
+| `model_busy` | Session | No capacity is free. Retry after a short wait. |
+| `model_unavailable` | Session | The session ended because of a server error. Open a new session. |
+
+Event errors leave the session open. Connection and session errors close it. A refusal at connect sends the `error` event, then closes with a reason that starts with the code in upper case, such as `NOT_ENABLED: ...`.
+
+### Close codes
+
+| Code | Meaning |
+| --- | --- |
+| `1000` | Normal close. The server also uses it after `session_expired`. |
+| `1003` | You sent a binary frame. Send audio as base64 in JSON. No `error` event is sent. |
+| `1008` | The connection was refused, or the session ended for `insufficient_credits`, `rate_limited`, `model_version_unavailable`, or a client that stopped reading. Mid-session credit and message-rate ends send no `error` event; the close reason starts with the code. A client that stops reading gets the reason `Client is not reading fast enough`. |
+| `1009` | A message was larger than 256 KiB. No `error` event is sent. |
+| `1011` | Internal error. Reconnect. |
+| `1013` | `server_restarting`, `model_busy`, or `model_unavailable`. Retry after a short wait. |
+
+## Limits and concurrency
+
+| Limit | Default | When you pass it |
+| --- | --- | --- |
+| Session length | 10 minutes from `session.created` | `error` with `session_expired`, then close `1000`. |
+| Message size | 256 KiB | Close `1009`. |
+| Messages per session | 200 per second | Close `1008` with a reason that starts with `RATE_LIMITED`. Audio in 20 ms chunks is 50 messages per second. |
+| Concurrent sessions per account | 2 | Refused with `rate_limited`. Close a session, or retry in 5 seconds. |
+| Session starts per account | 10 per minute | Refused with `rate_limited`. Refused starts also count. Retry in 60 seconds. |
+| `instructions` length | 20,000 characters | `invalid_session` error. The session stays open. |
+
+Contact your Bland representative to raise the account limits.
+
+## Examples
+
+Both examples read your agent's speech from a WAV file (24 kHz, 16-bit, mono) or a raw PCM file in the same format. They stream it in real time in 100 ms chunks, then send 10 seconds of silence so the caller can answer. They print the caller's words and save the caller's audio to `caller.wav`, with silence inserted between utterances so the timing matches the conversation.
+
+Convert a recording first if needed:
+
+```bash
+ffmpeg -i recording.wav -ar 24000 -ac 1 -c:a pcm_s16le agent.wav
+```
+
+### JavaScript (Node.js)
+
+Requires Node.js 18 or later and `npm install ws`.
+
+```javascript
+// Usage: BLAND_API_KEY=... node oatmeal.mjs agent.wav caller.wav
+import WebSocket from "ws";
+import { readFileSync, writeFileSync } from "node:fs";
+
+const RATE = 24000;
+const BYTES_PER_MS = (RATE * 2) / 1000; // 16-bit mono PCM: 48 bytes per ms
+const CHUNK_MS = 100;
+const CHUNK_BYTES = CHUNK_MS * BYTES_PER_MS;
+const TAIL_MS = 10_000; // silence after the recording, so the caller can answer
+
+const [inputPath = "agent.wav", outputPath = "caller.wav"] = process.argv.slice(2);
+
+// 24 kHz, 16-bit, mono PCM from a WAV file, or raw PCM from any other file.
+function readPcm(path) {
+  const file = readFileSync(path);
+  if (file.toString("ascii", 0, 4) !== "RIFF") return file;
+  for (let at = 12; at + 8 <= file.length; ) {
+    const id = file.toString("ascii", at, at + 4);
+    const size = file.readUInt32LE(at + 4);
+    if (id === "fmt ") {
+      const channels = file.readUInt16LE(at + 10);
+      const rate = file.readUInt32LE(at + 12);
+      const bits = file.readUInt16LE(at + 22);
+      if (channels !== 1 || rate !== RATE || bits !== 16) {
+        throw new Error(`${path} must be 24 kHz, 16-bit, mono`);
+      }
+    }
+    if (id === "data") return file.subarray(at + 8, at + 8 + size);
+    at += 8 + size + (size % 2);
+  }
+  throw new Error(`${path} has no audio data`);
+}
+
+function toWav(pcm) {
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0, "ascii");
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write("WAVEfmt ", 8, "ascii");
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22); // mono
+  header.writeUInt32LE(RATE, 24);
+  header.writeUInt32LE(RATE * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36, "ascii");
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
+}
+
+const agentAudio = readPcm(inputPath);
+const caller = [];
+let callerBytes = 0;
+let startedAt = null; // when the first audio chunk was sent
+let timer;
+
+// The server sends audio only while the caller speaks. Fill the gaps with
+// silence so the recording keeps the conversation's timing.
+function padToNow() {
+  if (startedAt === null) return;
+  const due = Math.floor((performance.now() - startedAt) * BYTES_PER_MS) & ~1;
+  if (due > callerBytes) {
+    caller.push(Buffer.alloc(due - callerBytes));
+    callerBytes = due;
+  }
+}
+
+const socket = new WebSocket("wss://api.bland.ai/v1/oatmeal", {
+  headers: { Authorization: `Bearer ${process.env.BLAND_API_KEY}` },
+});
+const send = (event) => socket.send(JSON.stringify(event));
+
+// Send 100 ms of audio every 100 ms, on a clock that does not drift.
+function streamAudio() {
+  startedAt = performance.now();
+  const total = agentAudio.length + TAIL_MS * BYTES_PER_MS;
+  let sent = 0;
+  const tick = () => {
+    if (socket.readyState !== WebSocket.OPEN) return;
+    if (sent >= total) return socket.close(1000);
+    const chunk = Buffer.alloc(CHUNK_BYTES); // silence once the recording ends
+    if (sent < agentAudio.length) agentAudio.copy(chunk, 0, sent, sent + CHUNK_BYTES);
+    send({ type: "input_audio_buffer.append", audio: chunk.toString("base64") });
+    sent += CHUNK_BYTES;
+    const next = startedAt + (sent / CHUNK_BYTES) * CHUNK_MS;
+    timer = setTimeout(tick, Math.max(0, next - performance.now()));
+  };
+  tick();
+}
+
+socket.on("open", () => {
+  send({
+    type: "session.update",
+    session: {
+      instructions:
+        "Your name is Dana Reyes. You are calling the clinic to move your " +
+        "Thursday appointment to next week. You are in a hurry.",
+      audio: {
+        input: { format: { type: "audio/pcm", rate: RATE } },
+        output: { format: { type: "audio/pcm", rate: RATE }, voice: "default" },
+      },
+      bland: { interruption: 0.3 },
+    },
+  });
+});
+
+socket.on("message", (raw) => {
+  const event = JSON.parse(raw.toString());
+  switch (event.type) {
+    case "session.updated":
+      if (startedAt === null) streamAudio();
+      break;
+    case "response.created":
+      padToNow();
+      break;
+    case "response.output_audio.delta": {
+      const audio = Buffer.from(event.delta, "base64");
+      caller.push(audio);
+      callerBytes += audio.length;
+      break;
+    }
+    case "response.output_audio_transcript.done":
+      console.log("Caller:", event.transcript);
+      break;
+    case "input_audio_buffer.speech_started":
+      console.log("(agent speaking)");
+      break;
+    case "error":
+      console.error("Error:", event.error.code, event.error.message);
+      break;
+  }
+});
+
+socket.on("error", (err) => console.error("Connection error:", err.message));
+
+socket.on("close", (code, reason) => {
+  clearTimeout(timer);
+  padToNow();
+  writeFileSync(outputPath, toWav(Buffer.concat(caller)));
+  console.log(`Closed ${code} ${reason.toString()}. Saved ${outputPath}.`);
+});
+
+process.once("SIGINT", () => socket.close(1000));
+```
+
+### Python
+
+Requires Python 3.9 or later and `pip install "websockets>=14"`.
+
+```python
+# Usage: BLAND_API_KEY=... python3 oatmeal.py agent.wav caller.wav
+import asyncio
+import base64
+import json
+import os
+import sys
+import time
+import wave
+
+from websockets.asyncio.client import connect
+from websockets.exceptions import ConnectionClosed, InvalidStatus
+
+URL = "wss://api.bland.ai/v1/oatmeal"
+RATE = 24000
+BYTES_PER_MS = RATE * 2 // 1000  # 16-bit mono PCM: 48 bytes per ms
+CHUNK_MS = 100
+CHUNK_BYTES = CHUNK_MS * BYTES_PER_MS
+TAIL_MS = 10_000  # silence after the recording, so the caller can answer
+
+SESSION_UPDATE = {
+    "type": "session.update",
+    "session": {
+        "instructions": "Your name is Dana Reyes. You are calling the clinic to move "
+        "your Thursday appointment to next week. You are in a hurry.",
+        "audio": {
+            "input": {"format": {"type": "audio/pcm", "rate": RATE}},
+            "output": {"format": {"type": "audio/pcm", "rate": RATE}, "voice": "default"},
+        },
+        "bland": {"interruption": 0.3},
+    },
+}
+
+
+def read_pcm(path):
+    """24 kHz, 16-bit, mono PCM from a WAV file, or raw PCM from any other file."""
+    if not path.lower().endswith(".wav"):
+        with open(path, "rb") as f:
+            return f.read()
+    with wave.open(path, "rb") as w:
+        if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (1, 2, RATE):
+            raise SystemExit(f"{path} must be 24 kHz, 16-bit, mono")
+        return w.readframes(w.getnframes())
+
+
+class Recording:
+    """The caller's audio. The server sends audio only while the caller speaks,
+    so gaps are filled with silence to keep the conversation's timing."""
+
+    def __init__(self):
+        self.chunks = []
+        self.size = 0
+        self.started = None  # when the first audio chunk was sent
+
+    def pad_to_now(self):
+        if self.started is None:
+            return
+        due = int((time.monotonic() - self.started) * 1000 * BYTES_PER_MS) & ~1
+        if due > self.size:
+            self.chunks.append(bytes(due - self.size))
+            self.size = due
+
+    def add(self, audio):
+        self.chunks.append(audio)
+        self.size += len(audio)
+
+    def save(self, path):
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(RATE)
+            w.writeframes(b"".join(self.chunks))
+
+
+async def stream_audio(ws, agent, recording, configured):
+    """Send 100 ms of audio every 100 ms, on a clock that does not drift."""
+    await configured.wait()
+    recording.started = time.monotonic()
+    total = len(agent) + TAIL_MS * BYTES_PER_MS
+    sent = 0
+    try:
+        while sent < total:
+            chunk = agent[sent : sent + CHUNK_BYTES]
+            chunk += bytes(CHUNK_BYTES - len(chunk))  # silence once the recording ends
+            await ws.send(json.dumps({
+                "type": "input_audio_buffer.append",
+                "audio": base64.b64encode(chunk).decode(),
+            }))
+            sent += CHUNK_BYTES
+            next_send = recording.started + sent / CHUNK_BYTES * CHUNK_MS / 1000
+            await asyncio.sleep(max(0, next_send - time.monotonic()))
+        await ws.close()
+    except ConnectionClosed:
+        pass
+
+
+async def receive(ws, recording, configured):
+    async for message in ws:
+        event = json.loads(message)
+        kind = event["type"]
+        if kind == "session.updated":
+            configured.set()
+        elif kind == "response.created":
+            recording.pad_to_now()
+        elif kind == "response.output_audio.delta":
+            recording.add(base64.b64decode(event["delta"]))
+        elif kind == "response.output_audio_transcript.done":
+            print("Caller:", event["transcript"])
+        elif kind == "input_audio_buffer.speech_started":
+            print("(agent speaking)")
+        elif kind == "error":
+            print("Error:", event["error"]["code"], event["error"]["message"], file=sys.stderr)
+
+
+async def main(input_path, output_path):
+    agent = read_pcm(input_path)
+    recording = Recording()
+    configured = asyncio.Event()
+    headers = {"Authorization": f"Bearer {os.environ['BLAND_API_KEY']}"}
+    try:
+        async with connect(URL, additional_headers=headers) as ws:
+            await ws.send(json.dumps(SESSION_UPDATE))
+            sender = asyncio.create_task(stream_audio(ws, agent, recording, configured))
+            try:
+                await receive(ws, recording, configured)
+            except ConnectionClosed:
+                pass
+            finally:
+                sender.cancel()
+            print(f"Closed {ws.close_code} {ws.close_reason}")
+    except InvalidStatus as err:
+        print("Connection refused: HTTP", err.response.status_code, file=sys.stderr)
+        return
+    recording.pad_to_now()
+    recording.save(output_path)
+    print("Saved", output_path)
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:] + ["agent.wav", "caller.wav"][len(sys.argv[1:]):]
+    try:
+        asyncio.run(main(args[0], args[1]))
+    except KeyboardInterrupt:
+        pass
+```
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)
