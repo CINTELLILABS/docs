@@ -1,0 +1,43 @@
+---
+title: "Get API Chat"
+api: "GET https://api.bland.ai/v1/chat/{id}"
+description: "Read an API chat, its transcript, and its current execution node."
+---
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your API key.
+</ParamField>
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The conversation UUID returned by [Open API Chat](/api-v1/post/chat).
+</ParamField>
+
+### Response
+
+<ResponseField name="data.current_node_id" type="string | null">
+  The current execution node ID, or null before a node has been reached.
+</ResponseField>
+
+<ResponseField name="data.current_node_name" type="string | null">
+  The node name from the conversation's stored graph version, or null when unavailable.
+</ResponseField>
+
+<ResponseField name="data.messages" type="object[]">
+  The conversation transcript. Each message has `id`, `role` (`"user"`, `"agent"`, or `"human"`), `text`, and `created_at`.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  The [conversation fields](/api-v1/post/chat#response), including `status`, `ended`, the resolved `agent_version` UUID, `variables`, and `metadata`. This endpoint only reads the conversation; it does not start a turn or change its version.
+</ResponseField>
+
+<ResponseField name="errors" type="array | null">
+  Null on success. An inaccessible conversation returns `404 CHAT_NOT_FOUND`.
+</ResponseField>
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)
