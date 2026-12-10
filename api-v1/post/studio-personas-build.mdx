@@ -1,0 +1,356 @@
+---
+title: "Build Persona"
+api: "POST https://api.bland.ai/v1/studio/personas/build"
+description: "Turn a short description of a caller into a draft Model Garden persona."
+---
+
+## Overview
+
+<Note>
+  Access is enabled per account. Contact your Bland representative. Without access, every Model Garden endpoint returns `403` with the error `FEATURE_DISABLED`.
+</Note>
+
+Describe a caller in a sentence or two. Bland writes a persona prompt from your description and stores it as a draft persona. The draft also has a name for the caller, a short `scene_title`, the `facts` the caller can give, and a `script` of lines for the agent's side of the call.
+
+Try the draft in a test session. Build again until it sounds right, then [save it](/api-v1/post/studio-personas-id-save) to keep it.
+
+Bland waits up to 20 seconds for the prompt. If it is not ready by then, you get `503` and nothing is stored.
+
+This endpoint changes your organization's personas, so it requires the owner, admin, operator, or prompter role. With a full-access API key, the role checked is that of the user the key belongs to.
+
+### Drafts
+
+A persona from Build is a draft (`status` `draft`) until you save it.
+
+- A draft is not in [List Personas](/api-v1/get/studio-personas). Read it with [Get Persona](/api-v1/get/studio-personas-id) and its `id`.
+- A draft does not count toward the limit of 500 saved personas.
+- [Replace Persona](/api-v1/put/studio-personas-id) does not work on a draft: it returns `404`. Build again with the draft's `id` as `persona_id` instead.
+- You can use a draft in a session, [mark it used](/api-v1/post/studio-personas-id-used), and [delete it](/api-v1/delete/studio-personas-id).
+- A draft is temporary. Each Build request removes your organization's other drafts that have not been updated for 24 hours. It then removes the oldest drafts until at most 50 remain. A draft that an enabled test scenario required for promotion runs is kept.
+- [Save Persona](/api-v1/post/studio-personas-id-save) makes a draft permanent: it becomes a saved persona and appears in the list.
+
+### Rebuild a draft
+
+Send a draft's `id` as `persona_id` to replace that draft in place. The response is `200` and the draft keeps its `id`. Every field is replaced: a setup key you leave out goes back to its default.
+
+When `persona_id` names anything other than one of your drafts, such as a saved persona or a draft that was removed, Bland creates a new draft and returns `201`. The persona that `persona_id` names is not changed.
+
+### Rate limit
+
+Your organization can send 30 Build requests per minute. Every request that passes body validation counts, including requests that end in `422`, `503`, or `429`. Over the limit, you get `429` with a `Retry-After` header. Wait that many seconds, then build again.
+
+### Use a persona in an Oatmeal session
+
+Send the persona's `instructions` as `session.instructions` in the `session.update` event on the [Oatmeal WebSocket](/api-v1/post/oatmeal). The dashboard Playground also sends the persona's `voice_settings.interruption` as `session.bland.interruption`, and uses `0.5` when the persona has none. The Playground sends no other persona field.
+
+---
+
+## Headers
+
+<ParamField header="authorization" type="string" required>
+  Your API key. Use a full-access key. A [restricted API key](/api-v1/post/keys-create#restricted-keys) gets `403 INSUFFICIENT_SCOPE`.
+</ParamField>
+
+---
+
+## Body Parameters
+
+<ParamField body="description" type="string" required>
+  Who the caller is and why they are on the call. 1 to 1,000 characters, not only spaces. Bland keeps it on the draft as `description`.
+</ParamField>
+
+<ParamField body="persona_id" type="string">
+  The ID of a draft to rebuild, a UUID. See [Rebuild a draft](#rebuild-a-draft).
+</ParamField>
+
+<ParamField body="model_id" type="string" default="base">
+  The ID of the model the persona is set up for. 1 to 200 characters. The dashboard uses `base` for the starter model.
+</ParamField>
+
+<ParamField body="model_version" type="integer">
+  The model version the persona is set up for. A whole number, `0` or more.
+</ParamField>
+
+<ParamField body="difficulty" type="integer" default="0">
+  A difficulty level, a whole number from `0` to `4`.
+</ParamField>
+
+<ParamField body="voice_source" type="object">
+  The voice the dashboard Playground uses for this persona. Every key is optional.
+
+  <Expandable title="voice_source fields">
+    <ParamField body="reference_call_id" type="string">
+      The ID of a call whose caller voice to use. Up to 200 characters.
+    </ParamField>
+
+    <ParamField body="catalog_voice" type="object">
+      A catalog voice: `id` (1 to 200 characters, not only spaces) and `name` (up to 200 characters). Send both keys and no other key.
+    </ParamField>
+
+    <ParamField body="rotate_voices" type="boolean">
+      `true` to cycle through your callers' voices between calls.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="voice_settings" type="object">
+  Session settings for the dashboard Playground. Every key is optional.
+
+  <Expandable title="voice_settings fields">
+    <ParamField body="schema_version" type="integer">
+      The settings format. A whole number, `1` or more. The dashboard sends `1`.
+    </ParamField>
+
+    <ParamField body="duration_seconds" type="number">
+      The session length in seconds. `0` or more.
+    </ParamField>
+
+    <ParamField body="difficulty" type="number">
+      A number from `0` to `1`.
+    </ParamField>
+
+    <ParamField body="interruption" type="number">
+      From `0` to `1`: how readily the persona cuts into the other speaker's turns. The Playground sends it as `session.bland.interruption` in an [Oatmeal](/api-v1/post/oatmeal) session.
+    </ParamField>
+
+    <ParamField body="voice_reference_id" type="string">
+      A voice reference ID. Up to 200 characters.
+    </ParamField>
+
+    <ParamField body="line_seed" type="number">
+      Any finite number.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+Bland writes `name` and `instructions` for you, so the body cannot carry them:
+
+- Send only the keys above. Any other key returns `400`, including `name`, `instructions`, and `opening_line`. The same applies inside `voice_source` and `voice_settings`.
+- `null` returns `400`. To leave an optional field empty, leave it out.
+- Text cannot contain a NUL character or an unpaired UTF-16 surrogate.
+
+---
+
+## Response
+
+Returns `201` with a new draft, or `200` when the request rebuilt the draft that `persona_id` names.
+
+Every response is a JSON object with `data` and `errors`. On success, `errors` is `null`. On an error, `data` is `null` and `errors` holds one entry with an `error` code and a `message`.
+
+<ResponseField name="data" type="object">
+  The persona.
+
+  <Expandable title="persona fields">
+    <ResponseField name="id" type="string">
+      The persona ID.
+    </ResponseField>
+
+    <ResponseField name="name" type="string">
+      The persona's name. On a persona from [Build Persona](/api-v1/post/studio-personas-build), the caller's name.
+    </ResponseField>
+
+    <ResponseField name="instructions" type="string">
+      The persona prompt. Send it as `session.instructions` in an [Oatmeal](/api-v1/post/oatmeal) session.
+    </ResponseField>
+
+    <ResponseField name="created_by" type="string">
+      `user` for every persona created through this API.
+    </ResponseField>
+
+    <ResponseField name="status" type="string">
+      `draft` for a persona from Build that you have not saved. `final` for a saved persona.
+    </ResponseField>
+
+    <ResponseField name="model_id" type="string">
+      The model ID you stored.
+    </ResponseField>
+
+    <ResponseField name="difficulty" type="integer">
+      The difficulty level you stored, from `0` to `4`.
+    </ResponseField>
+
+    <ResponseField name="created_at" type="string">
+      When the persona was created, in ISO 8601.
+    </ResponseField>
+
+    <ResponseField name="updated_at" type="string">
+      When Bland last wrote the persona, in ISO 8601.
+    </ResponseField>
+
+    <ResponseField name="opening_line" type="string">
+      The opening line you stored, if any.
+    </ResponseField>
+
+    <ResponseField name="model_version" type="integer">
+      The model version you stored, if any.
+    </ResponseField>
+
+    <ResponseField name="voice_source" type="object">
+      The voice source you stored, if any, with exactly the keys you sent.
+    </ResponseField>
+
+    <ResponseField name="voice_settings" type="object">
+      The voice settings you stored, if any, with exactly the keys you sent.
+    </ResponseField>
+
+    <ResponseField name="last_used_at" type="string">
+      When the persona was last [marked used](/api-v1/post/studio-personas-id-used), in ISO 8601. Absent until then.
+    </ResponseField>
+
+    <ResponseField name="description" type="string">
+      The description given to Build. Only on personas from Build.
+    </ResponseField>
+
+    <ResponseField name="facts" type="object">
+      Details the caller can give when asked, as string keys and string values. Only on personas from Build.
+    </ResponseField>
+
+    <ResponseField name="script" type="string[]">
+      Four to six lines for the agent's side of the call, in order. Read them aloud in a test session to walk the persona through the call. Only on personas from Build.
+    </ResponseField>
+
+    <ResponseField name="scene_title" type="string">
+      A short title for the call. Only on personas from Build.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="errors" type="null">
+  `null` on success.
+</ResponseField>
+
+A field with no value is left out. Bland never returns `null` inside a persona.
+
+### Errors
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `BAD_REQUEST` | 400 | The body broke a rule above. The message names the field. Fix it and send the request again. |
+| `AUTH_FAILURE` | 401 | The API key is missing or not valid. Check the `authorization` header. |
+| `INSUFFICIENT_SCOPE` | 403 | The key is a restricted API key. Use a full-access key. |
+| `FEATURE_DISABLED` | 403 | Model Garden is not turned on for your organization. Contact your Bland representative. |
+| `UNAUTHORIZED` | 403 | Your role cannot change personas. Send the request as an owner, admin, operator, or prompter. |
+| `UNPROCESSABLE_ENTITY` | 422 | Bland could not make a caller from the description. Describe a customer on a phone call, then build again. Nothing was stored. |
+| `TOO_MANY_REQUESTS` | 429 | Your organization sent more than 30 Build requests this minute. Wait the number of seconds in `Retry-After`, then build again. |
+| `SERVICE_UNAVAILABLE` | 503 | Bland could not build the persona. Nothing was stored. Build again. |
+
+---
+
+## Examples
+
+<RequestExample>
+```bash cURL
+curl -X POST "https://api.bland.ai/v1/studio/personas/build" \
+  -H "Authorization: Bearer $BLAND_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "description": "A former tenant calling about a cleaning fee charged after they moved out."
+  }'
+```
+
+```javascript JavaScript
+const response = await fetch("https://api.bland.ai/v1/studio/personas/build", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.BLAND_API_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    description:
+      "A former tenant calling about a cleaning fee charged after they moved out.",
+  }),
+});
+const { data } = await response.json();
+```
+
+```python Python
+import os
+
+import requests
+
+response = requests.post(
+    "https://api.bland.ai/v1/studio/personas/build",
+    headers={"Authorization": f"Bearer {os.environ['BLAND_API_KEY']}"},
+    json={
+        "description": (
+            "A former tenant calling about a cleaning fee charged after they moved out."
+        ),
+    },
+)
+print(response.json()["data"])
+```
+</RequestExample>
+
+<ResponseExample>
+```json 201
+{
+  "data": {
+    "id": "c7a91f02-6e3d-4b8a-a5f1-0d2e3c4b5a69",
+    "name": "Dana Reyes",
+    "instructions": "You placed this call to Maple Grove Apartments. Your name is Dana Reyes. You lived in unit 4B and moved out on May 31. Your deposit statement shows an $85 cleaning fee, and you want it removed. Give your name and unit when asked. If the fee is removed, thank the representative. If it is not, ask how to dispute it. You are polite but firm.",
+    "created_by": "user",
+    "status": "draft",
+    "model_id": "base",
+    "difficulty": 0,
+    "created_at": "2026-12-09T15:04:22.118Z",
+    "updated_at": "2026-12-09T15:04:22.118Z",
+    "description": "A former tenant calling about a cleaning fee charged after they moved out.",
+    "facts": {
+      "full name": "Dana Reyes",
+      "unit": "4B",
+      "move-out date": "May 31",
+      "cleaning fee": "$85"
+    },
+    "script": [
+      "Thanks for calling Maple Grove Apartments. How can I help you today?",
+      "Can I have your full name and the unit you lived in?",
+      "I see an eighty-five dollar cleaning fee on your statement.",
+      "The unit passed inspection, so I have removed the fee. You will get the refund in five business days.",
+      "Is there anything else I can help with?"
+    ],
+    "scene_title": "Move-out cleaning fee"
+  },
+  "errors": null
+}
+```
+
+```json UNPROCESSABLE_ENTITY
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "UNPROCESSABLE_ENTITY",
+      "message": "Describe a customer on a phone call, then build again."
+    }
+  ]
+}
+```
+
+```json TOO_MANY_REQUESTS
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "TOO_MANY_REQUESTS",
+      "message": "Too many builds. Wait a minute, then build again."
+    }
+  ]
+}
+```
+
+```json SERVICE_UNAVAILABLE
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "SERVICE_UNAVAILABLE",
+      "message": "The persona could not be built. Build again."
+    }
+  ]
+}
+```
+</ResponseExample>
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)

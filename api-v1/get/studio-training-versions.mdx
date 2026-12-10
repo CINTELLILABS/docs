@@ -1,0 +1,157 @@
+---
+title: "List Model Versions"
+api: "GET https://api.bland.ai/v1/studio/training/versions"
+description: "List the model versions your organization's Model Garden training runs produced."
+---
+
+## Overview
+
+<Note>
+  Access is enabled per account. Contact your Bland representative. Without access, every Model Garden endpoint returns `403` with the error `FEATURE_DISABLED`.
+</Note>
+
+Returns your organization's model versions, highest version number first. Each finished training run adds one version. A new version appears in this list once it is ready to use.
+
+Training is started and managed in the dashboard, and these endpoints only read it.
+
+Your organization keeps at most three `ready` versions. When another version becomes ready, Bland retires the least recently used one. The newest version is never retired.
+
+Any member of your organization can call this endpoint, whatever their role.
+
+---
+
+## Headers
+
+<ParamField header="authorization" type="string" required>
+  Your API key. Use a full-access key. A [restricted API key](/api-v1/post/keys-create#restricted-keys) gets `403 INSUFFICIENT_SCOPE`.
+</ParamField>
+
+---
+
+## Response
+
+Every response is a JSON object with `data` and `errors`. On success, `errors` is `null`. On an error, `data` is `null` and `errors` holds one entry with an `error` code and a `message`.
+
+<ResponseField name="data" type="object[]">
+  Your model versions, highest version number first.
+
+  <Expandable title="model version fields">
+    <ResponseField name="id" type="string">
+      The model version ID.
+    </ResponseField>
+
+    <ResponseField name="version" type="integer">
+      The version number. Numbers start at `1` and go up by one with each new version.
+    </ResponseField>
+
+    <ResponseField name="created_at" type="string">
+      When the version was created, in ISO 8601.
+    </ResponseField>
+
+    <ResponseField name="state" type="string">
+      `ready`: you can use the version. `retired`: the version is kept in this list but can no longer be selected.
+    </ResponseField>
+
+    <ResponseField name="calls" type="integer">
+      The number of calls the version was trained on, when known.
+    </ResponseField>
+
+    <ResponseField name="scores" type="object">
+      Quality scores for the version, when available. Holds any of `instruction_following`, `audio_clarity`, and `persona_consistency`, each a number.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="errors" type="null">
+  `null` on success.
+</ResponseField>
+
+A field with no value is left out. Bland never returns `null` inside a model version.
+
+### Errors
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `AUTH_FAILURE` | 401 | The API key is missing or not valid. Check the `authorization` header. |
+| `INSUFFICIENT_SCOPE` | 403 | The key is a restricted API key. Use a full-access key. |
+| `FEATURE_DISABLED` | 403 | Model Garden is not turned on for your organization. Contact your Bland representative. |
+
+---
+
+## Examples
+
+<RequestExample>
+```bash cURL
+curl -X GET "https://api.bland.ai/v1/studio/training/versions" \
+  -H "Authorization: Bearer $BLAND_API_KEY"
+```
+
+```javascript JavaScript
+const response = await fetch("https://api.bland.ai/v1/studio/training/versions", {
+  method: "GET",
+  headers: {
+    Authorization: `Bearer ${process.env.BLAND_API_KEY}`,
+  },
+});
+const { data } = await response.json();
+```
+
+```python Python
+import os
+
+import requests
+
+response = requests.get(
+    "https://api.bland.ai/v1/studio/training/versions",
+    headers={"Authorization": f"Bearer {os.environ['BLAND_API_KEY']}"},
+)
+print(response.json()["data"])
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "data": [
+    {
+      "id": "b4c5d6e7-f8a9-4b0c-9d1e-2f3a4b5c6d7e",
+      "version": 3,
+      "created_at": "2026-12-01T09:42:57.630Z",
+      "state": "ready",
+      "calls": 1105
+    },
+    {
+      "id": "a3b4c5d6-e7f8-4a9b-8c0d-1e2f3a4b5c6d",
+      "version": 2,
+      "created_at": "2026-11-01T09:12:31.004Z",
+      "state": "ready",
+      "calls": 982
+    },
+    {
+      "id": "92a3b4c5-d6e7-4f8a-9b0c-d1e2f3a4b5c6",
+      "version": 1,
+      "created_at": "2026-10-01T08:55:19.873Z",
+      "state": "retired",
+      "calls": 640
+    }
+  ],
+  "errors": null
+}
+```
+
+```json FEATURE_DISABLED
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "FEATURE_DISABLED",
+      "message": "The Model Garden isn't turned on for this organization."
+    }
+  ]
+}
+```
+</ResponseExample>
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)

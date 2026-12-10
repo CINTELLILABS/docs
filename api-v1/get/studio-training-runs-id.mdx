@@ -1,0 +1,180 @@
+---
+title: "Get Training Run"
+api: "GET https://api.bland.ai/v1/studio/training/runs/{id}"
+description: "Get one Model Garden training run by ID."
+---
+
+## Overview
+
+<Note>
+  Access is enabled per account. Contact your Bland representative. Without access, every Model Garden endpoint returns `403` with the error `FEATURE_DISABLED`.
+</Note>
+
+Returns one training run of your organization.
+
+Training is started and managed in the dashboard, and these endpoints only read it.
+
+Any member of your organization can call this endpoint, whatever their role.
+
+---
+
+## Headers
+
+<ParamField header="authorization" type="string" required>
+  Your API key. Use a full-access key. A [restricted API key](/api-v1/post/keys-create#restricted-keys) gets `403 INSUFFICIENT_SCOPE`.
+</ParamField>
+
+---
+
+## Path Parameters
+
+<ParamField path="id" type="string" required>
+  The training run ID, a UUID. An ID that is not a UUID, or that belongs to another organization, returns `404`.
+</ParamField>
+
+---
+
+## Response
+
+Every response is a JSON object with `data` and `errors`. On success, `errors` is `null`. On an error, `data` is `null` and `errors` holds one entry with an `error` code and a `message`.
+
+<ResponseField name="data" type="object">
+  The training run.
+
+  <Expandable title="training run fields">
+    <ResponseField name="id" type="string">
+      The run ID.
+    </ResponseField>
+
+    <ResponseField name="status" type="string">
+      Where the run is:
+
+      - `queued`: waiting to start.
+      - `collecting`: collecting recordings.
+      - `checking_audio`: checking caller audio.
+      - `preparing_references`: preparing speaker references.
+      - `training`: training the model.
+      - `evaluating`: evaluating the new version.
+      - `ready`: finished. The run made a new [model version](/api-v1/get/studio-training-versions).
+      - `failed`: the run stopped. See `failure_code`.
+      - `canceled`: the run was canceled.
+    </ResponseField>
+
+    <ResponseField name="trigger" type="string">
+      `manual` when a member started the run. `scheduled` when the monthly schedule started it.
+    </ResponseField>
+
+    <ResponseField name="created_at" type="string">
+      When the run was created, in ISO 8601.
+    </ResponseField>
+
+    <ResponseField name="started_by" type="string">
+      The user ID of the member who started the run. Absent for a scheduled run.
+    </ResponseField>
+
+    <ResponseField name="retry_of" type="string">
+      The ID of the run this run retries. Absent when it is not a retry.
+    </ResponseField>
+
+    <ResponseField name="call_count" type="integer">
+      The number of calls the run uses, once known.
+    </ResponseField>
+
+    <ResponseField name="audio_seconds" type="integer">
+      Seconds of audio the run uses, once known.
+    </ResponseField>
+
+    <ResponseField name="failure_code" type="string">
+      Why the run ended. Only on `failed` and `canceled` runs.
+
+      - `training_failed`: training did not finish.
+      - `data_invalid`: the calls could not be used for training.
+      - `canceled`: the run was canceled.
+    </ResponseField>
+
+    <ResponseField name="completed_at" type="string">
+      When the run ended, in ISO 8601. Absent while it runs.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="errors" type="null">
+  `null` on success.
+</ResponseField>
+
+A field with no value is left out. Bland never returns `null` inside a training run.
+
+### Errors
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `AUTH_FAILURE` | 401 | The API key is missing or not valid. Check the `authorization` header. |
+| `INSUFFICIENT_SCOPE` | 403 | The key is a restricted API key. Use a full-access key. |
+| `FEATURE_DISABLED` | 403 | Model Garden is not turned on for your organization. Contact your Bland representative. |
+| `NOT_FOUND` | 404 | No training run with this ID exists in your organization. Check the ID. |
+
+---
+
+## Examples
+
+<RequestExample>
+```bash cURL
+curl -X GET "https://api.bland.ai/v1/studio/training/runs/3e9d1a6b-2f4c-4d8e-9a7b-6c5d4e3f2a10" \
+  -H "Authorization: Bearer $BLAND_API_KEY"
+```
+
+```javascript JavaScript
+const response = await fetch("https://api.bland.ai/v1/studio/training/runs/3e9d1a6b-2f4c-4d8e-9a7b-6c5d4e3f2a10", {
+  method: "GET",
+  headers: {
+    Authorization: `Bearer ${process.env.BLAND_API_KEY}`,
+  },
+});
+const { data } = await response.json();
+```
+
+```python Python
+import os
+
+import requests
+
+response = requests.get(
+    "https://api.bland.ai/v1/studio/training/runs/3e9d1a6b-2f4c-4d8e-9a7b-6c5d4e3f2a10",
+    headers={"Authorization": f"Bearer {os.environ['BLAND_API_KEY']}"},
+)
+print(response.json()["data"])
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "data": {
+    "id": "3e9d1a6b-2f4c-4d8e-9a7b-6c5d4e3f2a10",
+    "status": "ready",
+    "trigger": "scheduled",
+    "created_at": "2026-11-01T06:00:03.118Z",
+    "call_count": 1105,
+    "audio_seconds": 46120,
+    "completed_at": "2026-11-01T09:42:57.630Z"
+  },
+  "errors": null
+}
+```
+
+```json NOT_FOUND
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "NOT_FOUND",
+      "message": "Training run not found."
+    }
+  ]
+}
+```
+</ResponseExample>
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)
