@@ -1,0 +1,208 @@
+---
+title: "Cancel Disposition Backfill"
+api: "POST https://api.bland.ai/v2/agents/{agent_id}/dispositions/{disposition_id}/backfills/{job_id}/cancel"
+description: "Stop a queued or running backfill."
+---
+
+### Overview
+
+<Note>
+Dispositions are enabled per organization. If your organization does not have access, these endpoints return `404`.
+</Note>
+
+Stops a backfill. The request takes no body. Calls still running are cancelled, and results from calls that finished are kept.
+
+Cancelling finishes in the background, so the response can still read `queued` or `running`. Poll [Get Disposition Backfill](/api-v2/get/agents-id-dispositions-disposition-id-backfills-job-id) until `status` is `cancelled`.
+
+Requires an admin, owner, operator, or prompter role.
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your API key for authentication. Use a full-access key.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="agent_id" type="string" required>
+  The agent's unique identifier. Must be a UUID; otherwise returns `400` with the message `agentId must be a valid UUID`. Returns `404 Agent not found` if the agent is not in your organization.
+</ParamField>
+
+<ParamField path="disposition_id" type="string" required>
+  The disposition's unique identifier. Must be a UUID; otherwise returns `400` with the message `dispositionId must be a valid UUID`.
+</ParamField>
+
+<ParamField path="job_id" type="string" required>
+  The backfill's `id`. Must be a UUID; otherwise returns `400` with the message `jobId must be a valid UUID`. Returns `404 Backfill not found` if it does not belong to this disposition.
+</ParamField>
+
+### Response
+
+Returns `202` on success with the backfill as it reads now. Returns `409 CONFLICT` if it has already finished.
+
+<ResponseField name="data" type="object">
+  The backfill.
+
+  <Expandable title="backfill object">
+    <ResponseField name="id" type="string">
+      Unique identifier for the backfill. Pass it as `{job_id}` to the other backfill endpoints.
+    </ResponseField>
+    <ResponseField name="dispositionId" type="string">
+      The disposition being backfilled.
+    </ResponseField>
+    <ResponseField name="versionId" type="string">
+      The version that runs on the calls.
+    </ResponseField>
+    <ResponseField name="status" type="string">
+      `queued`, `running`, `complete`, `partial`, `failed`, or `cancelled`. `complete` means no call failed. `partial` means some calls failed, or the backfill reached its 24 hour deadline. `failed` means every call failed, or the backfill could not run.
+    </ResponseField>
+    <ResponseField name="window" type="object">
+      `{ "start", "end" }` as ISO 8601 timestamps. For a `callIds` backfill, the range that covers the selected calls.
+    </ResponseField>
+    <ResponseField name="sampling" type="number">
+      Fraction of eligible calls selected. Always `1` for a `callIds` backfill.
+    </ResponseField>
+    <ResponseField name="requestedSize" type="number">
+      Eligible calls counted when the backfill was created.
+    </ResponseField>
+    <ResponseField name="resolvedSize" type="number">
+      Calls the backfill selected, before exclusions. `0` until it finishes.
+    </ResponseField>
+    <ResponseField name="completedSize" type="number">
+      Calls that completed. Counted live while the backfill is `queued` or `running`.
+    </ResponseField>
+    <ResponseField name="failedSize" type="number">
+      Calls that failed or were cancelled. Counted live while the backfill is `queued` or `running`.
+    </ResponseField>
+    <ResponseField name="excluded" type="object">
+      Selected calls that were skipped, counted by reason. Empty until the backfill starts.
+
+      - `already_scored`: this version already has a completed run on the call.
+      - `in_flight`: this version is already running on the call.
+      - `sensitive`: the call is excluded for compliance reasons.
+      - `fenced`: the call's data is past its retention limit.
+      - `malformed`: the call's ID is not a UUID.
+    </ResponseField>
+    <ResponseField name="progress" type="object">
+      Progress counters. The shape can change.
+    </ResponseField>
+    <ResponseField name="estimatedCostUsd" type="string | null">
+      Expected cost in USD when the backfill was created, as a decimal string.
+    </ResponseField>
+    <ResponseField name="actualCostUsd" type="string | null">
+      What the backfill cost in USD, as a decimal string. `null` until it finishes.
+    </ResponseField>
+    <ResponseField name="deadlineAt" type="string | null">
+      ISO 8601 time the backfill stops, 24 hours after it starts. `null` until it starts.
+    </ResponseField>
+    <ResponseField name="errorCode" type="string | null">
+      Why the backfill stopped early, for example `backfill_cancelled`, `backfill_deadline`, `backfill_execution_failed`, `billing_not_allowed`, or `credit_limit_reached`. `null` otherwise.
+    </ResponseField>
+    <ResponseField name="errorMessage" type="string | null">
+      Human-readable version of `errorCode`.
+    </ResponseField>
+    <ResponseField name="createdAt" type="string">
+      ISO 8601 timestamp of creation.
+    </ResponseField>
+    <ResponseField name="startedAt" type="string | null">
+      ISO 8601 timestamp of when it started running.
+    </ResponseField>
+    <ResponseField name="completedAt" type="string | null">
+      ISO 8601 timestamp of when it finished.
+    </ResponseField>
+    <ResponseField name="cohortId" type="string">
+      Identifier for the selected calls.
+    </ResponseField>
+    <ResponseField name="rollupDays" type="object | null">
+      Status of the analytics update for the covered days. The shape can change.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="errors" type="null | array">
+  `null` on success, or a list of error objects if the request failed.
+</ResponseField>
+
+<ResponseExample>
+```json Response
+{
+  "data": {
+    "id": "065b7447-0d82-4af2-92c9-bf6d8635cc6a",
+    "dispositionId": "ba9a577b-3387-4556-bc26-d97fd9e1b239",
+    "versionId": "4c00d6dd-4110-4d74-8012-5f99a61fd26b",
+    "cohortId": "3e893840-70b4-40b5-8d42-af7cae035483",
+    "status": "running",
+    "window": {
+      "start": "2026-08-01T00:00:00.000Z",
+      "end": "2026-09-01T00:00:00.000Z"
+    },
+    "sampling": 0.25,
+    "requestedSize": 1840,
+    "resolvedSize": 0,
+    "completedSize": 912,
+    "failedSize": 3,
+    "excluded": {
+      "malformed": 0,
+      "fenced": 0,
+      "sensitive": 2,
+      "already_scored": 41,
+      "in_flight": 0
+    },
+    "progress": {
+      "next_ord": 1000,
+      "counts": {
+        "members": 1000,
+        "excluded": {
+          "malformed": 0,
+          "fenced": 0,
+          "sensitive": 2,
+          "already_scored": 41,
+          "in_flight": 0
+        },
+        "started": 957,
+        "skipped": 0
+      },
+      "inflight_call_ids": []
+    },
+    "estimatedCostUsd": "42.136",
+    "actualCostUsd": null,
+    "rollupDays": null,
+    "deadlineAt": "2026-09-11T18:40:05.104Z",
+    "errorCode": null,
+    "errorMessage": null,
+    "createdAt": "2026-09-10T18:40:03.512Z",
+    "startedAt": "2026-09-10T18:40:05.104Z",
+    "completedAt": null
+  },
+  "errors": null
+}
+```
+
+```json Already Finished
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "CONFLICT",
+      "message": "This backfill is already complete"
+    }
+  ]
+}
+```
+
+```json Not Found
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "NOT_FOUND",
+      "message": "Backfill not found"
+    }
+  ]
+}
+```
+</ResponseExample>
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)

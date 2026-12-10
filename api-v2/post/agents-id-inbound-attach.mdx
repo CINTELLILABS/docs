@@ -8,7 +8,7 @@ description: "Route inbound calls on your phone numbers to an agent."
 
 Points one or more of your phone numbers at the agent so inbound calls and texts run it. Any existing pathway or persona assignment on those numbers is replaced. [Detach Numbers from Agent](/api-v2/post/agents-id-inbound-detach) removes the agent but does not restore the previous assignment.
 
-Attaching also sets each Twilio number up for texting: Bland points its SMS webhook at Bland and adds it to a Messaging Service. Bland does this only when the number's SMS webhook is unset, still Twilio's default placeholder, or already a Bland URL. Numbers you buy from Bland become textable this way. If the webhook on your own Twilio account points anywhere else, Bland leaves the webhook and Messaging Service alone, so your inbound texts (including STOP replies) keep reaching you. To have the agent answer texts on such a number, set it up with [Update SMS Configuration](/api-v1/post/sms-update). The step runs after the attach and doesn't fail it.
+Attaching also sets each Twilio number up for texting: Bland points its SMS webhook at Bland and adds it to a Messaging Service. Bland does this only when the number's SMS webhook is unset, still Twilio's default placeholder, or already a Bland URL. Numbers you buy from Bland become textable this way. If the webhook on your own Twilio account points anywhere else, Bland leaves the webhook and Messaging Service alone, so your inbound texts (including STOP replies) keep reaching you. To have the agent answer texts on such a number, set it up with [Update SMS Configuration](/api-v1/post/sms-update). An attach with `channel: "calls"` skips this setup for numbers new to the agent until Messages is turned on for them. The step runs after the attach and doesn't fail it.
 
 Calls answer with the agent's `production` version once one is promoted; until then they run the newest version saved on the dev timeline at the time of the attach, so re-attach without `environment` after saving to refresh it. Texts run the version the binding was last compiled from: the version in `compiled_from_version` from the last attach that compiled one, or the `production` version after a later promote. Enterprise plans can pass `environment: "staging"` so calls run the version pinned to staging instead. The agent must have at least one saved version.
 
@@ -43,6 +43,15 @@ Requires an admin, owner, operator, or prompter role.
   - `409 STAGING_NUMBER_UNSUPPORTED` if your account or any of the numbers runs on dedicated infrastructure.
   - `409 AGENT_ENV_UNPINNED` if nothing is published to staging.
   - `409 AGENT_VARIABLE_UNRESOLVED` if a variable the staging version references has no staging value, or `409 AGENT_SNAPSHOT_INVALID` if the staging version can't run.
+</ParamField>
+
+<ParamField body="channel" type="string">
+  Which channel a number new to the agent is attached for: `calls` or `messages`. Any other value returns `400 INVALID_BODY`.
+
+  - `calls`: the number is attached for calls only. Messages stays off for it, and the texting setup described in the Overview is skipped until Messages is turned on for it.
+  - `messages`: Messages is turned on for the number.
+
+  A number already attached to this agent keeps its Messages setting either way. When you omit `channel`, the attach works as before and the number takes both calls and texts.
 </ParamField>
 
 <ParamField body="only_if_unassigned" type="boolean" default="false">
