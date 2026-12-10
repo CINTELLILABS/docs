@@ -1,0 +1,157 @@
+---
+title: "Get Training Settings"
+api: "GET https://api.bland.ai/v1/studio/training/settings"
+description: "Get your organization's saved Model Garden training settings: model name, call selection, and monthly schedule."
+---
+
+## Overview
+
+<Note>
+  Access is enabled per account. Contact your Bland representative. Without access, every Model Garden endpoint returns `403` with the error `FEATURE_DISABLED`.
+</Note>
+
+Returns the training settings your organization saved: the model name, how runs choose their calls, and whether the monthly schedule can start runs. If your organization saved no settings, the response holds the defaults.
+
+Training is started and managed in the dashboard, and these endpoints only read it. An owner or admin saves these settings when they start a run.
+
+Each run copies the call selection when it is created. A later change to the settings does not change a run that already exists.
+
+Any member of your organization can call this endpoint, whatever their role.
+
+---
+
+## Headers
+
+<ParamField header="authorization" type="string" required>
+  Your API key. Use a full-access key. A [restricted API key](/api-v1/post/keys-create#restricted-keys) gets `403 INSUFFICIENT_SCOPE`.
+</ParamField>
+
+---
+
+## Response
+
+Every response is a JSON object with `data` and `errors`. On success, `errors` is `null`. On an error, `data` is `null` and `errors` holds one entry with an `error` code and a `message`.
+
+<ResponseField name="data" type="object">
+  Your organization's saved training settings.
+
+  <Expandable title="training settings fields">
+    <ResponseField name="model_name" type="string | null">
+      The name your organization saved for its trained model, up to 64 characters. `null` until it is saved. The name cannot change after your organization has a model version.
+    </ResponseField>
+
+    <ResponseField name="selection_method" type="string">
+      How runs choose the calls they train on:
+
+      - `automatic`: the default. A run uses your organization's newest calls that training can use, except the calls in `excluded_call_ids`.
+      - `manual`: a run uses only the calls in `call_ids`.
+
+      Bland still checks each call when a run uses it, so a run can leave out a call that the selection names. To see which calls training can use, call [List Training Calls](/api-v1/get/studio-training-calls).
+    </ResponseField>
+
+    <ResponseField name="call_ids" type="string[]">
+      The call IDs that a `manual` selection trains on. Empty when `selection_method` is `automatic`.
+    </ResponseField>
+
+    <ResponseField name="excluded_call_ids" type="string[]">
+      The call IDs that an `automatic` selection leaves out. Empty when `selection_method` is `manual`.
+    </ResponseField>
+
+    <ResponseField name="monthly" type="boolean">
+      `true` when the monthly schedule can start runs. Defaults to `true`. To see whether the schedule is on now, read `schedule.monthly` in [Get Training State](/api-v1/get/studio-training).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="errors" type="null">
+  `null` on success.
+</ResponseField>
+
+`call_ids` and `excluded_call_ids` list only calls that still belong to your organization. A saved call that was deleted is left out.
+
+### Errors
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `AUTH_FAILURE` | 401 | The API key is missing or not valid. Check the `authorization` header. |
+| `INSUFFICIENT_SCOPE` | 403 | The key is a restricted API key. Use a full-access key. |
+| `FEATURE_DISABLED` | 403 | Model Garden is not turned on for your organization. Contact your Bland representative. |
+
+---
+
+## Examples
+
+<RequestExample>
+```bash cURL
+curl -X GET "https://api.bland.ai/v1/studio/training/settings" \
+  -H "Authorization: Bearer $BLAND_API_KEY"
+```
+
+```javascript JavaScript
+const response = await fetch("https://api.bland.ai/v1/studio/training/settings", {
+  method: "GET",
+  headers: {
+    Authorization: `Bearer ${process.env.BLAND_API_KEY}`,
+  },
+});
+const { data } = await response.json();
+```
+
+```python Python
+import os
+
+import requests
+
+response = requests.get(
+    "https://api.bland.ai/v1/studio/training/settings",
+    headers={"Authorization": f"Bearer {os.environ['BLAND_API_KEY']}"},
+)
+print(response.json()["data"])
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "data": {
+    "model_name": "Front desk",
+    "selection_method": "automatic",
+    "call_ids": [],
+    "excluded_call_ids": [
+      "c7e1a2b3-4d5f-4a6b-9c8d-7e6f5a4b3c21"
+    ],
+    "monthly": true
+  },
+  "errors": null
+}
+```
+
+```json Defaults
+{
+  "data": {
+    "model_name": null,
+    "selection_method": "automatic",
+    "call_ids": [],
+    "excluded_call_ids": [],
+    "monthly": true
+  },
+  "errors": null
+}
+```
+
+```json FEATURE_DISABLED
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "FEATURE_DISABLED",
+      "message": "The Model Garden isn't turned on for this organization."
+    }
+  ]
+}
+```
+</ResponseExample>
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)
