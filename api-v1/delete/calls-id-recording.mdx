@@ -1,0 +1,43 @@
+---
+title: "Delete call recording"
+api: "DELETE https://api.bland.ai/v1/calls/{call_id}/recording"
+description: "Delete a call's audio while keeping its call record and transcript."
+---
+
+This endpoint deletes the call's recordings, including Bland-hosted audio, audio tracks, and audio in your own Twilio account. It clears Bland's recording links and recording tokens. It keeps the top-level call record, transcript, and other call details. To scrub those details too, use [Delete call content](/api-v1/delete/calls-id).
+
+### Prerequisites
+
+Use a full-access API key for the organization that owns the call. Restricted keys are not supported. Organization members need the owner or admin role. This recording-only endpoint does not check the `REDACT_CALLS` entitlement.
+
+Wait for the call to end and its audio uploads to finish. A `409 RECORDING_PENDING` means you should wait a few minutes and retry. The endpoint handles one call per request.
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your organization's full-access API key.
+</ParamField>
+
+### Path parameters
+
+<ParamField path="call_id" type="string" required>
+  The call's UUID.
+</ParamField>
+
+### Response
+
+A successful deletion returns `200` with `data.call_id` and `data.recording_deleted: true`. A call that does not exist returns `404 CALL_NOT_FOUND`. A call with no recording left returns `404 RECORDING_NOT_FOUND`, including a repeated request after deletion. A recording link that changes during cleanup returns `409 RECORDING_CHANGED`; retry the request. A `500` means cleanup failed and can be retried.
+
+A carrier's raw audio awaiting processing can be removed asynchronously when its media node is unreachable. This endpoint does not recall recordings you already downloaded or erase backups.
+
+<ResponseField name="call_id" type="string">
+  The call UUID.
+</ResponseField>
+
+<ResponseField name="recording_deleted" type="boolean">
+  `true` when the recording was deleted.
+</ResponseField>
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)
