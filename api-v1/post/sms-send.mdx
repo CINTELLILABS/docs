@@ -162,6 +162,13 @@ A conversation is recorded as an agent conversation when it's created. On that c
 
 If the number is attached to an agent whose Messages channel is turned off, for the agent or for this number, the request fails with `403` and error code `CHANNEL_DISABLED`.
 
+### Billing errors
+
+New sends can return HTTP `402` with one of these error codes. These responses do not start a message send.
+
+- `INSUFFICIENT_CREDITS`: Your balance or account billing status does not permit a new send. Add credits or resolve the billing restriction, then retry.
+- `BILLING_RECORD_REQUIRED`: Your organization has no valid billing record. Set up billing or contact your Bland representative, then retry.
+
 ### Response
 
 <ResponseField name="data" type="object">
@@ -198,6 +205,30 @@ If the number is attached to an agent whose Messages channel is turned off, for 
     "message_id": "0c9d8e7f-6a5b-4c3d-9e8f-7a6b5c4d3e2f"
   },
   "errors": null
+}
+```
+
+```json 402 INSUFFICIENT_CREDITS
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "INSUFFICIENT_CREDITS",
+      "message": "Insufficient balance for SMS"
+    }
+  ]
+}
+```
+
+```json 402 BILLING_RECORD_REQUIRED
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "BILLING_RECORD_REQUIRED",
+      "message": "A valid billing record is required to send messages"
+    }
+  ]
 }
 ```
 
