@@ -14,13 +14,13 @@ After you save it, the persona:
 - appears in [List Personas](/api-v1/get/studio-personas),
 - counts toward the limit of 500 saved personas,
 - is no longer removed by later Build requests,
-- can be changed with [Replace Persona](/api-v1/put/studio-personas-id).
+- can have its settings changed with [Replace Persona](/api-v1/put/studio-personas-id), and can be rebuilt with [Build Persona](/api-v1/post/studio-personas-build).
 
 The persona keeps its `id` and every field, including `description`, `facts`, `script`, and `scene_title`.
 
 Saving a persona that is already saved changes nothing and returns it as it is.
 
-Save a draft soon after you build it. Each Build request removes your organization's other drafts that have not been updated for 24 hours, and keeps at most 50 drafts. If a draft was removed, Save returns `404`. Build it again.
+Save a draft soon after you build it. Each Build request that writes a draft removes your organization's other drafts that have not been updated for 24 hours, and keeps at most 50 drafts. If a draft was removed, Save returns `404`. Build it again.
 
 At the limit of 500 saved personas, Save returns `409` and the persona stays a draft. Delete a saved persona, then save again.
 
@@ -63,7 +63,7 @@ Every response is a JSON object with `data` and `errors`. On success, `errors` i
     </ResponseField>
 
     <ResponseField name="name" type="string">
-      The persona's name. On a persona from [Build Persona](/api-v1/post/studio-personas-build), the caller's name.
+      The persona's name. Bland sets it to the caller's name when it builds the persona from a description.
     </ResponseField>
 
     <ResponseField name="instructions" type="string">
@@ -115,19 +115,19 @@ Every response is a JSON object with `data` and `errors`. On success, `errors` i
     </ResponseField>
 
     <ResponseField name="description" type="string">
-      The description given to Build. Only on personas from Build.
+      The description the persona was built from. Only on personas built from a description.
     </ResponseField>
 
     <ResponseField name="facts" type="object">
-      Details the caller can give when asked, as string keys and string values. Only on personas from Build.
+      Details the caller can give when asked, as string keys and string values. Only on personas built from a description.
     </ResponseField>
 
     <ResponseField name="script" type="string[]">
-      Four to six lines for the agent's side of the call, in order. Read them aloud in a test session to walk the persona through the call. Only on personas from Build.
+      The conversation guide: four to six lines for the agent's side of the call, in order. Read them aloud in a test session to walk the persona through the call. Only on personas built from a description.
     </ResponseField>
 
     <ResponseField name="scene_title" type="string">
-      A short title for the call. Only on personas from Build.
+      A short title for the call. Only on personas built from a description.
     </ResponseField>
   </Expandable>
 </ResponseField>
