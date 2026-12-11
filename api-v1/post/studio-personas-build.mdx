@@ -6,9 +6,11 @@ description: "Turn a short description of a caller into a draft Model Garden per
 
 ## Overview
 
-Describe a caller in a sentence or two. Bland writes a persona prompt from your description and stores it as a draft persona. The draft also has a name for the caller, a short `scene_title`, the `facts` the caller can give, and a `script` of lines for the agent's side of the call.
+Describe a caller in a sentence or two. Bland writes a persona prompt (`instructions`) and a conversation guide (`script`) from your description and stores them as a draft persona. The draft also has a name for the caller, a short `scene_title`, and the `facts` the caller can give.
 
-Try the draft in a test session. Build again until it sounds right, then [save it](/api-v1/post/studio-personas-id-save) to keep it.
+Try the draft in a test session. Build again until it sounds right, then [save it](/api-v1/post/studio-personas-id-save) to keep it. To build and save in one request, use [Create Persona](/api-v1/post/studio-personas).
+
+You can also build a saved persona again with a new description. See [Rebuild a persona](#rebuild-a-persona).
 
 Bland waits up to 20 seconds for the prompt. If it is not ready by then, you get `503` and nothing is stored.
 
@@ -22,18 +24,21 @@ A persona from Build is a draft (`status` `draft`) until you save it.
 - A draft does not count toward the limit of 500 saved personas.
 - [Replace Persona](/api-v1/put/studio-personas-id) does not work on a draft: it returns `404`. Build again with the draft's `id` as `persona_id` instead.
 - You can use a draft in a session, [mark it used](/api-v1/post/studio-personas-id-used), and [delete it](/api-v1/delete/studio-personas-id).
-- A draft is temporary. Each Build request removes your organization's other drafts that have not been updated for 24 hours. It then removes the oldest drafts until at most 50 remain. A draft that an enabled test scenario required for promotion runs is kept.
+- A draft is temporary. Each Build request that writes a draft removes your organization's other drafts that have not been updated for 24 hours. It then removes the oldest drafts until at most 50 remain. A draft that an enabled test scenario required for promotion runs is kept.
 - [Save Persona](/api-v1/post/studio-personas-id-save) makes a draft permanent: it becomes a saved persona and appears in the list.
 
-### Rebuild a draft
+### Rebuild a persona
 
-Send a draft's `id` as `persona_id` to replace that draft in place. The response is `200` and the draft keeps its `id`. Every field is replaced: a setup key you leave out goes back to its default.
+Send a persona's `id` as `persona_id` to build it again in place from the new description. It works for your drafts and your saved personas. The response is `200`.
 
-When `persona_id` names anything other than one of your drafts, such as a saved persona or a draft that was removed, Bland creates a new draft and returns `201`. The persona that `persona_id` names is not changed.
+- Bland replaces `name`, `instructions`, `description`, `facts`, `script`, `scene_title`, and the setup keys. A setup key you leave out goes back to its default.
+- The persona keeps its `id`, `status`, `created_at`, `last_used_at`, and `opening_line`. A saved persona stays saved and stays in the list.
+
+When `persona_id` names none of your personas, such as a persona that was deleted or a draft that was removed, Bland creates a new draft and returns `201`.
 
 ### Rate limit
 
-Your organization can send 30 Build requests per minute. Every request that passes body validation counts, including requests that end in `422`, `503`, or `429`. Over the limit, you get `429` with a `Retry-After` header. Wait that many seconds, then build again.
+Your organization can send 30 Build and [Create](/api-v1/post/studio-personas) requests per minute, counted together. Every request that passes body validation counts, including requests that end in `422`, `503`, or `429`. Over the limit, you get `429` with a `Retry-After` header. Wait that many seconds, then build again.
 
 ### Use a persona in an Oatmeal session
 
@@ -56,7 +61,7 @@ Send the persona's `instructions` as `session.instructions` in the `session.upda
 </ParamField>
 
 <ParamField body="persona_id" type="string">
-  The ID of a draft to rebuild, a UUID. See [Rebuild a draft](#rebuild-a-draft).
+  The ID of a draft or saved persona to rebuild, a UUID. See [Rebuild a persona](#rebuild-a-persona).
 </ParamField>
 
 <ParamField body="model_id" type="string" default="base">
@@ -129,7 +134,7 @@ Bland writes `name` and `instructions` for you, so the body cannot carry them:
 
 ## Response
 
-Returns `201` with a new draft, or `200` when the request rebuilt the draft that `persona_id` names.
+Returns `201` with a new draft, or `200` when the request rebuilt the persona that `persona_id` names.
 
 Every response is a JSON object with `data` and `errors`. On success, `errors` is `null`. On an error, `data` is `null` and `errors` holds one entry with an `error` code and a `message`.
 
@@ -142,7 +147,7 @@ Every response is a JSON object with `data` and `errors`. On success, `errors` i
     </ResponseField>
 
     <ResponseField name="name" type="string">
-      The persona's name. On a persona from [Build Persona](/api-v1/post/studio-personas-build), the caller's name.
+      The persona's name. Bland sets it to the caller's name when it builds the persona from a description.
     </ResponseField>
 
     <ResponseField name="instructions" type="string">
@@ -194,19 +199,19 @@ Every response is a JSON object with `data` and `errors`. On success, `errors` i
     </ResponseField>
 
     <ResponseField name="description" type="string">
-      The description given to Build. Only on personas from Build.
+      The description the persona was built from. Only on personas built from a description.
     </ResponseField>
 
     <ResponseField name="facts" type="object">
-      Details the caller can give when asked, as string keys and string values. Only on personas from Build.
+      Details the caller can give when asked, as string keys and string values. Only on personas built from a description.
     </ResponseField>
 
     <ResponseField name="script" type="string[]">
-      Four to six lines for the agent's side of the call, in order. Read them aloud in a test session to walk the persona through the call. Only on personas from Build.
+      The conversation guide: four to six lines for the agent's side of the call, in order. Read them aloud in a test session to walk the persona through the call. Only on personas built from a description.
     </ResponseField>
 
     <ResponseField name="scene_title" type="string">
-      A short title for the call. Only on personas from Build.
+      A short title for the call. Only on personas built from a description.
     </ResponseField>
   </Expandable>
 </ResponseField>
@@ -227,7 +232,7 @@ A field with no value is left out. Bland never returns `null` inside a persona.
 | `FEATURE_DISABLED` | 403 | Model Garden is not turned on for your organization. Contact your Bland representative. |
 | `UNAUTHORIZED` | 403 | Your role cannot change personas. Send the request as an owner, admin, operator, or prompter. |
 | `UNPROCESSABLE_ENTITY` | 422 | Bland could not make a caller from the description. Describe a customer on a phone call, then build again. Nothing was stored. |
-| `TOO_MANY_REQUESTS` | 429 | Your organization sent more than 30 Build requests this minute. Wait the number of seconds in `Retry-After`, then build again. |
+| `TOO_MANY_REQUESTS` | 429 | Your organization sent more than 30 Build and Create requests this minute. Wait the number of seconds in `Retry-After`, then build again. |
 | `SERVICE_UNAVAILABLE` | 503 | Bland could not build the persona. Nothing was stored. Build again. |
 
 ---

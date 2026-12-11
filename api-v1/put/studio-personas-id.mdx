@@ -1,14 +1,14 @@
 ---
 title: "Replace Persona"
 api: "PUT https://api.bland.ai/v1/studio/personas/{id}"
-description: "Replace every field you control on a saved Model Garden persona."
+description: "Replace the settings of a saved Model Garden persona."
 ---
 
 ## Overview
 
-Replaces a saved persona with the body you send. This is a full replace, not a partial update: an optional field you leave out is cleared. Send the whole persona each time.
+Replaces a saved persona's settings with the body you send. This is a full replace, not a partial update: an optional field you leave out is cleared. Send all the settings each time.
 
-A replace does not change the fields that [Build Persona](/api-v1/post/studio-personas-build) wrote: `description`, `facts`, `script`, and `scene_title` stay as they are.
+A replace does not change the prompt or the conversation guide. `instructions`, `description`, `facts`, `script`, and `scene_title` stay as they are. To change them, build the persona again: send a new description to [Build Persona](/api-v1/post/studio-personas-build) with the persona's `id` as `persona_id`.
 
 Only saved personas can be replaced. A draft returns `404`. To change a draft, build it again with its ID as `persona_id`, or [save it](/api-v1/post/studio-personas-id-save) first.
 
@@ -38,8 +38,8 @@ This endpoint changes your organization's personas, so it requires the owner, ad
   The persona's name. 1 to 70 characters, not only spaces.
 </ParamField>
 
-<ParamField body="instructions" type="string" required>
-  The persona prompt: who the caller is, what they know, and what they want. Up to 20,000 characters, not only spaces. Send it as `session.instructions` in an [Oatmeal](/api-v1/post/oatmeal) session.
+<ParamField body="instructions" type="string">
+  The persona's current prompt. You can leave it out. If you send it, it must be exactly the persona's stored `instructions`, so you can send back a persona you read. Different text returns `400` and nothing is written. If the persona was built again after you read it, read it again first.
 </ParamField>
 
 <ParamField body="opening_line" type="string">
@@ -106,9 +106,10 @@ This endpoint changes your organization's personas, so it requires the owner, ad
   </Expandable>
 </ParamField>
 
-Bland stores what you send and returns it unchanged:
+Bland stores the settings you send and returns them unchanged:
 
-- Send only the keys above. Any other key returns `400`, including the keys Bland sets, such as `id`, `status`, `created_by`, and `last_used_at`. The same applies inside `voice_source` and `voice_settings`.
+- `instructions` that differ from the stored prompt return `400` with the message `instructions can't be changed here. Build the persona again with a new description.`
+- Send only the keys above. Any other key returns `400`, including `description`, `facts`, `script`, `scene_title`, and the keys Bland sets, such as `id`, `status`, `created_by`, and `last_used_at`. The same applies inside `voice_source` and `voice_settings`.
 - `null` returns `400`. To clear an optional field, leave it out.
 - Text cannot contain a NUL character or an unpaired UTF-16 surrogate.
 
@@ -129,7 +130,7 @@ Every response is a JSON object with `data` and `errors`. On success, `errors` i
     </ResponseField>
 
     <ResponseField name="name" type="string">
-      The persona's name. On a persona from [Build Persona](/api-v1/post/studio-personas-build), the caller's name.
+      The persona's name. Bland sets it to the caller's name when it builds the persona from a description.
     </ResponseField>
 
     <ResponseField name="instructions" type="string">
@@ -181,19 +182,19 @@ Every response is a JSON object with `data` and `errors`. On success, `errors` i
     </ResponseField>
 
     <ResponseField name="description" type="string">
-      The description given to Build. Only on personas from Build.
+      The description the persona was built from. Only on personas built from a description.
     </ResponseField>
 
     <ResponseField name="facts" type="object">
-      Details the caller can give when asked, as string keys and string values. Only on personas from Build.
+      Details the caller can give when asked, as string keys and string values. Only on personas built from a description.
     </ResponseField>
 
     <ResponseField name="script" type="string[]">
-      Four to six lines for the agent's side of the call, in order. Read them aloud in a test session to walk the persona through the call. Only on personas from Build.
+      The conversation guide: four to six lines for the agent's side of the call, in order. Read them aloud in a test session to walk the persona through the call. Only on personas built from a description.
     </ResponseField>
 
     <ResponseField name="scene_title" type="string">
-      A short title for the call. Only on personas from Build.
+      A short title for the call. Only on personas built from a description.
     </ResponseField>
   </Expandable>
 </ResponseField>
@@ -208,7 +209,7 @@ A field with no value is left out. Bland never returns `null` inside a persona.
 
 | Code | HTTP | Meaning |
 |---|---|---|
-| `BAD_REQUEST` | 400 | The body broke a rule above. The message names the field. Fix it and send the request again. |
+| `BAD_REQUEST` | 400 | The body broke a rule above, for example its `instructions` differ from the stored prompt. The message names the field. Fix it and send the request again. |
 | `AUTH_FAILURE` | 401 | The API key is missing or not valid. Check the `authorization` header. |
 | `INSUFFICIENT_SCOPE` | 403 | The key is a restricted API key. Use a full-access key. |
 | `FEATURE_DISABLED` | 403 | Model Garden is not turned on for your organization. Contact your Bland representative. |
@@ -226,7 +227,6 @@ curl -X PUT "https://api.bland.ai/v1/studio/personas/8f2c6d1e-3b4a-4c5d-9e6f-7a8
   -H "Content-Type: application/json" \
   -d '{
     "name": "Impatient caller",
-    "instructions": "You placed this call to Northfield Dental to move your Thursday cleaning to next week. Your name is Sam Ortiz. You are in a hurry. Answer one question at a time and keep each answer short.",
     "model_id": "base",
     "model_version": 1,
     "difficulty": 3,
@@ -243,8 +243,6 @@ const response = await fetch("https://api.bland.ai/v1/studio/personas/8f2c6d1e-3
   },
   body: JSON.stringify({
     name: "Impatient caller",
-    instructions:
-      "You placed this call to Northfield Dental to move your Thursday cleaning to next week. Your name is Sam Ortiz. You are in a hurry. Answer one question at a time and keep each answer short.",
     model_id: "base",
     model_version: 1,
     difficulty: 3,
@@ -264,11 +262,6 @@ response = requests.put(
     headers={"Authorization": f"Bearer {os.environ['BLAND_API_KEY']}"},
     json={
         "name": "Impatient caller",
-        "instructions": (
-            "You placed this call to Northfield Dental to move your Thursday cleaning "
-            "to next week. Your name is Sam Ortiz. You are in a hurry. Answer one "
-            "question at a time and keep each answer short."
-        ),
         "model_id": "base",
         "model_version": 1,
         "difficulty": 3,
@@ -299,6 +292,18 @@ print(response.json()["data"])
     }
   },
   "errors": null
+}
+```
+
+```json BAD_REQUEST
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "BAD_REQUEST",
+      "message": "instructions can't be changed here. Build the persona again with a new description."
+    }
+  ]
 }
 ```
 
