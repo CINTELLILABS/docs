@@ -108,10 +108,10 @@ Unknown fields anywhere in the body are rejected.
       The value's output shape. `kind` is one of `boolean`, `string`, `number`, `enum`, `array`, or `object`; every kind accepts an optional `description` up to 2000 characters. `string` accepts `format: "date-time"`. `enum` requires `options`: 1 to 24 entries of `{ "key", "label" }` with `key` 1 to 64 characters, `label` 1 to 120, and keys unique. `array` requires `items` (a nested schema) and accepts `minItems` (at least 0) and `maxItems` (at least 1); neither may exceed 1000 and `minItems` may not exceed `maxItems`. `object` requires `properties` (a map of names up to 64 characters to nested schemas, at most 64 of them) and `required` (unique names that all appear in `properties`). A schema may not exceed 200 nodes, 8 levels of nesting, or 64 KB.
     </ParamField>
     <ParamField body="values[].source" type="object" required>
-      How the value is produced. `kind` selects one of four shapes; the fields for each kind are listed below. A `judge` value's schema must be `boolean` or an `enum` whose keys exactly match the judge's level keys (a pass/fail judge maps to `boolean` or a two-option `pass` and `fail` enum). A `structured_extraction` value's schema must exactly match the pinned extractor's output schema. A `variable_extraction` value's schema must exactly match the `outputSchema` of the matching entry in [Get Variable Catalog](/api-v2/get/agents-id-dispositions-variable-catalog).
+      How the value is produced. `kind` selects one of five shapes; the fields for each kind are listed below. A `judge` value's schema must be `boolean` or an `enum` whose keys exactly match the judge's level keys (a pass/fail judge maps to `boolean` or a two-option `pass` and `fail` enum). A `structured_extraction` value's schema must exactly match the pinned extractor's output schema. A `variable_extraction` value's schema must exactly match the `outputSchema` of the matching entry in [Get Variable Catalog](/api-v2/get/agents-id-dispositions-variable-catalog). A `custom_logic` value's schema must accept every rule's result and the Unclassified result, as described under `values[].source.rules`.
     </ParamField>
     <ParamField body="values[].source.kind" type="string" required>
-      One of `variable_extraction`, `structured_extraction`, `judge`, or `custom_code`.
+      One of `variable_extraction`, `structured_extraction`, `judge`, `custom_code`, or `custom_logic`. `custom_logic` is switched on per organization; without it, a definition that uses it returns `403` with the message `Custom logic is not available for this organization yet`. See [Custom logic](/agents/custom-logic).
     </ParamField>
     <ParamField body="values[].source.variableKey" type="string">
       `variable_extraction` only, required. Key of an existing variable on the agent, 1 to 128 characters matching `^[A-Za-z_][A-Za-z0-9_.-]{0,127}$`. The variable's extraction is re-run against the corrected post-call transcript. The variable must exist in the agent's current configuration.
@@ -151,6 +151,95 @@ Unknown fields anywhere in the body are rejected.
     </ParamField>
     <ParamField body="values[].source.dependencyValueIds" type="array">
       `custom_code` only, required (may be `[]`). Up to 20 unique value ids whose results are passed to the code. Only `variable_extraction`, `structured_extraction`, and `judge` values may be referenced; a code value cannot depend on itself or on another code value.
+    </ParamField>
+    <ParamField body="values[].source.rules" type="array">
+      `custom_logic` only, required. Up to 23 rules, checked in order after every other value in the disposition. The first rule that matches gives the call its result; when none matches, the result is Unclassified. Each rule is `{ "id", "key", "name", "description", "classification", "match", "conditions" }`:
+
+      - `id`: a UUID, unique within the list.
+      - `key`: the result's `code`, 1 to 64 characters of lowercase letters, numbers, and underscores, unique within the list. `unclassified` and `__all__` are reserved.
+      - `name`: the label, 1 to 200 characters.
+      - `description`: optional, up to 1000 characters.
+      - `classification`: optional, one of `goal_achieved`, `rpc`, `goal_lost`, or `no_contact`.
+      - `match`: `all` (the default) or `any`.
+      - `conditions`: 1 to 20 of `{ "id", "field", "operator", "key", "value", "valueTo", "values", "path", "compare" }`, where `id` is 1 to 64 characters and the rest depend on `field`:
+
+      | `field` | `operator` | Other fields |
+      | --- | --- | --- |
+      | `status` | `is_any_of`, `is_none_of` | `values` from `completed`, `no-answer`, `busy`, `failed`, `canceled` |
+      | `answered_by` | `is_any_of`, `is_none_of` | `values` from `human`, `voicemail`, `unknown` |
+      | `ended_by` | `is_any_of`, `is_none_of` | `values` from `USER`, `ASSISTANT` |
+      | `call_length` | `less_than`, `more_than`, `between` | `value` in seconds; `between` also takes `valueTo`, and both limits are included |
+      | `transfer` | `happened`, `did_not_happen` | None |
+      | `pathway_tag` | `includes`, `excludes` | `value`: the tag name |
+      | `variable` | `equals`, `does_not_equal`, `contains`, `is_any_of`, `more_than`, `less_than`, `is_set`, `is_not_set` | `key`: the variable name. `value` for comparisons, `values` (up to 20) for `is_any_of` |
+      | `disposition_value` | Same as `variable` | `key`: the key of another value in this disposition, which can't be a `custom_logic` value |
+      | `tool` | `succeeded`, `returned`, `failed`, `was_blocked`, `not_called` | `key`: the tool name. `returned` takes `path` (a JSONPath such as `$.booking.confirmed`), `compare` (`equals`, the default, `does_not_equal`, `contains`, `more_than`, or `less_than`), and `value`; `equals` with no `value` matches any non-empty value. `failed` takes an optional HTTP status `value` such as `503` or `5xx`. `was_blocked` takes optional `values` from `authentication_required`, `missing_required_input`, `max_calls_reached`, `recently_executed_cooldown`, `duplicate_of_successful_call`, `terminal_action_in_progress`, `tool_not_found_on_node`, `unmatched_tool_name`, `invalid_tool_configuration` |
+
+      Text comparisons ignore capitalization and surrounding spaces. `does_not_equal` also matches an unset value, and `more_than` and `less_than` match only numbers. A tool condition reads the tool's last attempt on the call. `key`, `values` entries, and `path` are up to 200 characters, and `value` up to 500.
+
+      The result is `{ "code", "name", "classification" }`. `code` is the matched rule's `key`, or `unclassified`. `classification` is omitted when the matched rule has none, and is `unknown` for Unclassified. The value's schema must accept every possible result, or validation fails with `Custom logic output schema must accept every rule label and Unclassified`. The dashboard writes an `object` that requires `code` and `name`, with `code` an `enum` of each rule's `key` plus `unclassified`, `name` a `string`, and `classification` an `enum` of `goal_achieved`, `rpc`, `goal_lost`, `no_contact`, and `unknown`.
+
+      A `custom_logic` value with two rules:
+
+      ```json
+      {
+        "id": "8d87e618-931a-4e13-85fc-a3cf8eb0e1fa",
+        "key": "call_outcome",
+        "label": "Call outcome",
+        "schema": {
+          "kind": "object",
+          "required": ["code", "name"],
+          "properties": {
+            "code": {
+              "kind": "enum",
+              "options": [
+                { "key": "appointment_booked", "label": "Appointment booked" },
+                { "key": "hung_up_early", "label": "Hung up early" },
+                { "key": "unclassified", "label": "Unclassified" }
+              ]
+            },
+            "name": { "kind": "string" },
+            "classification": {
+              "kind": "enum",
+              "options": [
+                { "key": "goal_achieved", "label": "Goal achieved" },
+                { "key": "rpc", "label": "Right party contact" },
+                { "key": "goal_lost", "label": "Goal lost" },
+                { "key": "no_contact", "label": "No contact" },
+                { "key": "unknown", "label": "Unclassified" }
+              ]
+            }
+          }
+        },
+        "source": {
+          "kind": "custom_logic",
+          "rules": [
+            {
+              "id": "6b1f0c3e-2a4d-4e8b-9c71-0d5e3f2a1b47",
+              "key": "appointment_booked",
+              "name": "Appointment booked",
+              "description": "The booking tool confirmed.",
+              "classification": "goal_achieved",
+              "match": "any",
+              "conditions": [
+                { "id": "c1", "field": "tool", "operator": "returned", "key": "book_appointment", "path": "$.booking.confirmed", "value": "true" },
+                { "id": "c2", "field": "variable", "operator": "equals", "key": "booking_confirmed", "value": "true" }
+              ]
+            },
+            {
+              "id": "a93e57d2-4c1b-4f06-b8e2-7d14c9a05f63",
+              "key": "hung_up_early",
+              "name": "Hung up early",
+              "description": "",
+              "classification": "no_contact",
+              "conditions": [
+                { "id": "c3", "field": "call_length", "operator": "less_than", "value": "20" }
+              ]
+            }
+          ]
+        }
+      }
+      ```
     </ParamField>
     <ParamField body="transformation" type="object" required>
       `{ "version": 1, "root": node }`. A node is one of `{ "kind": "value", "valueId" }`, `{ "kind": "literal", "value" }`, `{ "kind": "object", "fields": { name: node } }` with names up to 64 characters, or `{ "kind": "array", "items": [node] }` with up to 50 items. Every referenced `valueId` must exist in `values`. At most 2000 nodes.
