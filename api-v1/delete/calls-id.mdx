@@ -10,7 +10,7 @@ description: "Remove a call's sensitive fields and associated content records wi
 
 ### Prerequisites
 
-Use a full-access API key for the organization that owns the call. Restricted API keys are not supported. Your organization needs the `REDACT_CALLS` entitlement. This endpoint handles one call per request; there is no bulk operation.
+Use a full-access API key for the organization that owns the call. Restricted API keys are not supported. If your organization's entitlements list exists and excludes `REDACT_CALLS`, the endpoint refuses the request. A missing entitlements list does not block the request. This endpoint handles one call per request; there is no bulk operation.
 
 The call must have ended. A queued, scheduled, or live call, a pending recording upload, or an active disposition run returns `409`. [Stop the call](/api-v1/post/calls-id-stop) if it is live, wait for pending work to finish, and retry after a few minutes.
 
@@ -40,7 +40,7 @@ Field scrubbing applies even when full-content retention is not enabled for your
 - On the call's saved context: destination, task, request data, first sentence, silence-end message, keywords, voicemail message, transfer numbers and lists, DTMF sequences, retry settings, pronunciation guide, guard rails, personas, voicemail SMS, and warm-transfer settings are cleared. Warm-transfer records lose dialed numbers and transfer configuration. Call metrics lose citation variables, analysis results, and utterance summaries.
 - Associated content: transcripts, corrected transcripts, pathway logs and events, LLM and translation logs, transcript reports, webhook logs, recording tokens, iteration logs, citation test cases and results, legacy disposition runs, agent messages and memory, event streams, knowledge-base query records and their search copies, guard-rail logs, call notes, tool logs, call-authentication sessions, analysis records, voicemail-detection results, flagged-node records, fallback caches, and saved handoff reads are removed. Disposition evidence is purged; remaining disposition run records lose their final payloads and error text, annotation explanations are emptied, and issue flags lose quoted transcript text.
 
-Pathway events and tool logs use the same call-time windows as the retention sweep. This is a bounded content cleanup, not an erasure of every stored copy. It does not recall webhooks or exports you already received, erase backups, or guarantee immediate deletion from analytics storage.
+Pathway events and tool logs use the same call-time windows as the retention sweep. This is a bounded content cleanup, not an erasure of every stored copy. It does not recall webhooks or exports you already received, erase backups, or guarantee immediate deletion from analytics storage. JPMC's nightly lake cleanup revisits deletion marks for 30 days to cover delayed writes and replication lag. The analytics read fence remains after that window; commercial physical lake cleanup requires a separate process.
 
 ### What remains
 
@@ -53,7 +53,7 @@ Re-analysis, corrected-transcript regeneration, citation backfill, and manual we
 | Status | Meaning | Next step |
 | --- | --- | --- |
 | `204` | The content cleanup completed. There is no response body. The call record remains. | Repeating the same request also returns `204`. |
-| `403` | Your credential or entitlement does not allow this operation. | Use a full-access key and confirm `REDACT_CALLS` access. |
+| `403` | Your credential is refused, or your organization's entitlements list exists and excludes `REDACT_CALLS`. | Use a full-access key and check the organization's entitlements list. |
 | `404` | The call does not exist or belongs to another organization. | Check the call UUID and key. |
 | `409` | The call is live, queued, scheduled, busy, or still saving audio. | Wait for that work to end and retry. |
 | `500` | Cleanup did not finish. Some content may already be removed. | Retry the same request with the same options; completed cleanup steps are safe to repeat. |

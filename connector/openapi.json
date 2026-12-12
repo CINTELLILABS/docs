@@ -18690,7 +18690,7 @@
           "Calls"
         ],
         "summary": "Delete call content without deleting the call record",
-        "description": "Delete call content without deleting the call record. Requires a full-access API key. Restricted keys are not supported. Requires REDACT_CALLS. Retains identifiers, billing, timestamps, error_message, api_key and saved configuration. This is bounded content cleanup, not all-copies erasure.",
+        "description": "Delete call content without deleting the call record. Requires a full-access API key. Restricted keys are not supported. Refuses organizations whose entitlements list exists and excludes REDACT_CALLS; a missing entitlements list does not block the request. Retains identifiers, billing, timestamps, error_message, api_key and saved configuration. This is bounded content cleanup, not all-copies erasure.",
         "externalDocs": {
           "url": "https://docs.bland.ai/api-v1/delete/calls-id"
         },
@@ -18710,10 +18710,10 @@
             "description": "Content cleanup completed; the call record remains."
           },
           "403": {
-            "description": "Credential or entitlement does not allow deletion."
+            "description": "Credential is refused, or the organization's entitlements list exists and excludes REDACT_CALLS."
           },
           "404": {
-            "description": "Call not found, or no recording remains for recording-only deletion."
+            "description": "Call UUID is invalid, does not exist, or belongs to another organization."
           },
           "409": {
             "description": "Call or recording is busy. Wait and retry."
@@ -18768,7 +18768,7 @@
             "description": "Recording deleted; call record and transcript remain."
           },
           "403": {
-            "description": "Credential or entitlement does not allow deletion."
+            "description": "Credential is refused, or the organization member is not an owner or admin."
           },
           "404": {
             "description": "Call not found, or no recording remains for recording-only deletion."
