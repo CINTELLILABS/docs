@@ -251,10 +251,14 @@ You may also see `tool`, `type`, and `input_vars` — legacy aliases of `tool_na
 
 ### `sms.invoke` / `sms.result`
 
-| Event | Field | Type |
-|---|---|---|
-| invoke | `to`, `from`, `message` | `string` |
-| result | `sid` | `string` — provider message id |
+| Event | Field | Type | Notes |
+|---|---|---|---|
+| invoke | `to`, `from`, `message` | `string` | |
+| result | `message_sid` | `string` | Provider message ID. Absent on older calls, which also show **Sent** in the call log. |
+| result | `delivery_status` | `string` (optional) | The carrier's latest delivery status for the text, such as `sent`, `delivered`, `undelivered`, or `failed`. Absent until the carrier reports a status. |
+| result | `delivery_error_code` | `string \| null` (optional) | Carrier error code when the text was not delivered (for example `30034` for an unregistered A2P 10DLC number). |
+
+In the dashboard call log, the SMS step shows **Delivered** once the carrier confirms delivery, **Undelivered** with the carrier error code when the carrier rejects the text, and **Sent** while no final status has arrived.
 
 ### `scheduling.invoke` / `scheduling.result`
 
