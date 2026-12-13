@@ -58,6 +58,34 @@ When your role can't use a control, the dashboard usually disables it, and hover
 
 Norm and the [Bland MCP](/integrations/mcp/overview) follow the same limits. A prompter can ask Norm to edit an agent, but not to publish it.
 
+## Roles in Test and Production
+
+This section applies to organizations with Environments turned on. Test holds an agent's development and staging environments. Production holds production.
+
+Each member has a role in Test and a role in Production, as well as their organization role. When Environments is turned on, every member starts with their current role in both. Owners and admins can then change a member's role in each with **Edit permissions** in **Settings > Users**. A narrower role in Test or Production can be set from one minute after Environments is turned on.
+
+In the table below, Edit means a prompter role or higher in that environment, and Publish means an owner, admin or operator role there.
+
+| Action | Role it needs |
+| ------ | ------------- |
+| Change Test values | Edit in Test. While an experiment sends Production calls to staging, also Publish in Production |
+| Publish to staging | Publish in Test. While an experiment sends Production calls to staging, also Publish in Production |
+| Promote a version you pick, which also moves staging to it | Publish in Test and Production |
+| Promote the version on staging, roll back production, set production variables and delete agents | Publish in Production |
+| Attach phone numbers and widgets to agents, and turn channels on or off | Publish in Production |
+| Start an experiment or staged release of a version, finish one, or save a plan that finishes on its own | Publish in Test and Production |
+| Pause, resume or change the traffic of an experiment or staged release | Publish in Production |
+| Publish a disposition to Test, or roll back its Test version | Publish in Test. While an experiment sends Production calls to staging, also Publish in Production |
+| Save Call Scoring changes | Edit as your organization role, Edit in Test and Publish in Production |
+| Create an agent in the dashboard | Edit in Test |
+| Edit test configurations that belong to an agent | Edit in each environment the configuration's phone numbers serve, or Edit in Test when it has none |
+| Regenerate a test scenario that belongs to an agent from its source calls | Edit in Test |
+| Save changes from a link Blandie texts you | Publish in Test and Production. Changing the agent's branding from the link needs Edit in Test |
+
+A link Blandie texts you acts with your own Test and Production roles. Links sent before your organization turned on Environments can only view the agent. Text Blandie "my agent" for a new one.
+
+Norm and the Bland MCP check the same Test and Production roles. A full-access API key is held to its creator's organization role, not to their Test or Production role.
+
 ## Assign roles
 
 Owners and admins add members and change their roles in **Settings > Users**. Through the API, use [Update Organization Members](/api-v1/patch/org_members) to add or remove a member, and [Update Organization Member Permissions](/api-v1/patch/org_member_permissions) to change a role.
@@ -88,6 +116,7 @@ Bland checks a member's groups each time they sign in with SSO:
 
 - If one of their groups maps to a role, Bland sets that role, replacing any role set in the dashboard or through the API.
 - If none of their groups maps to a role, an existing member keeps their role, and a new member gets the default member role.
+- With Environments turned on, clearing your role mappings doesn't change anyone's Test or Production role. Owners and admins change those with **Edit permissions** in **Settings > Users**.
 
 ---
 
