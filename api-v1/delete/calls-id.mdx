@@ -10,7 +10,7 @@ description: "Remove a call's sensitive fields and associated content records wi
 
 ### Prerequisites
 
-Use a full-access API key for the organization that owns the call. Restricted API keys are not supported. If your organization's entitlements list exists and excludes `REDACT_CALLS`, the endpoint refuses the request. A missing entitlements list does not block the request. This endpoint handles one call per request; there is no bulk operation.
+You must be an owner or admin of the organization that owns the call. Use a full-access API key created by a member who currently holds either role. Restricted API keys are not supported. This endpoint handles one call per request; there is no bulk operation.
 
 The call must have ended. A queued, scheduled, or live call, a pending recording upload, or an active disposition run returns `409`. [Stop the call](/api-v1/post/calls-id-stop) if it is live, wait for pending work to finish, and retry after a few minutes.
 
@@ -53,7 +53,7 @@ Re-analysis, corrected-transcript regeneration, citation backfill, and manual we
 | Status | Meaning | Next step |
 | --- | --- | --- |
 | `204` | The content cleanup completed. There is no response body. The call record remains. | Repeating the same request also returns `204`. |
-| `403` | Your credential is refused, or your organization's entitlements list exists and excludes `REDACT_CALLS`. | Use a full-access key and check the organization's entitlements list. |
+| `403` | Your credential is refused, or its creator is not an organization owner or admin. | Use a full-access key created by a current owner or admin. |
 | `404` | The call does not exist or belongs to another organization. | Check the call UUID and key. |
 | `409` | The call is live, queued, scheduled, busy, or still saving audio. | Wait for that work to end and retry. |
 | `500` | Cleanup did not finish. Some content may already be removed. | Retry the same request with the same options; completed cleanup steps are safe to repeat. |
