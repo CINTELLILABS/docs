@@ -15,7 +15,7 @@ description: "Send an SMS message from an agent to a user. This creates or resum
 </ParamField>
 
 <ParamField header="idempotency-key" type="string" required={false}>
-  A unique key to prevent duplicate message sends. When provided, repeated requests with the same key will return successfully but will not send an additional message or incur extra charges. Useful for safely retrying failed requests without risk of double-sending.
+  A unique key to prevent duplicate message sends. Retry the same request with the same key. An accepted request returns its original identifiers without another send or charge. A request still being prepared, a changed request, or an expired preparation can return `409`; see [Idempotency errors](#idempotency-errors).
 </ParamField>
 
 ### Body Parameters
@@ -168,6 +168,17 @@ New sends can return HTTP `402` with one of these error codes. These responses d
 
 - `INSUFFICIENT_CREDITS`: Your balance or account billing status does not permit a new send. Add credits or resolve the billing restriction, then retry.
 - `BILLING_RECORD_REQUIRED`: Your organization has no valid billing record. Set up billing or contact your Bland representative, then retry.
+
+### Idempotency errors
+
+Requests with an `idempotency-key` can return HTTP `409`:
+
+- `SMS_DISPATCH_IN_PROGRESS`: The original request is still being prepared. Retry the same request with the same key.
+- `SMS_DISPATCH_PREPARATION_EXPIRED`: Preparation stopped before delivery started. The same key cannot start delivery. Retry with a new key.
+- `SMS_IDEMPOTENCY_CONFLICT`: The key is in use by another request. Restore the original request or use a new key for a different send.
+- `SMS_DISPATCH_EXPIRED`: The prepared request passed its recovery deadline. Check the message status before sending another request with a new key.
+
+A failed preparation can leave a conversation or failed message record. It does not start a second send when you retry the same key.
 
 ### Response
 
