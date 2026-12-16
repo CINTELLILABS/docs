@@ -1,0 +1,54 @@
+---
+hidden: true
+title: "Restore your Bland service"
+description: "Replace API keys, update credentials, and restore inbound calls, outbound calls, and SIP trunks after the December 15 outage."
+---
+
+Start with your organization's credentials, then follow the steps for the calls and integrations you use. Check [Bland Status](https://status.bland.ai/) for the latest updates on service availability.
+
+## Update your organization's credentials
+
+**Create new Bland API keys.** In **Settings → API keys**, create new keys for the applications that use Bland. Replace the old keys in each application. If you can't create keys, ask an organization owner or admin.
+
+**Refresh your secrets.** Rotate credentials for systems your agents access, then update the corresponding [secrets in Bland](/tutorials/secrets). Otherwise, an agent may answer a call but fail when it tries to use a tool.
+
+**Replace your webhook signing secret.** If you verify Bland webhooks, open [organization settings](https://app.bland.ai/settings/organization) and select **Replace signing secret**. This disables the old secret immediately. Save the new value when it appears and update every service that verifies webhook signatures. Bland shows the new value only once.
+
+### Connected accounts and single sign-on
+
+| If you use | What to do |
+| --- | --- |
+| [Your own Twilio account](/tutorials/custom-twilio) | Your Twilio auth token or API keys may have been exposed. Rotate them in Twilio, then update the credentials in Bland. |
+| HubSpot, Salesforce, or Slack | Rotate your credentials in each connected service, then reconnect it in Bland. |
+| [OpenID Connect (OIDC)](/enterprise-features/SSO) | Rotate the client secret with your identity provider, then update it in Bland. |
+| SAML | No changes are needed. |
+
+## Outbound calls
+
+Use your new Bland API key for every call you start through the API. If you use your own Twilio account, update its credentials before calling.
+
+**Calls queued during the outage were not placed.** Once outbound calling is available, resubmit the calls you still want to place.
+
+## Inbound calls
+
+Inbound calling has been restored. Your phone numbers haven't changed. If your agents use credentials you rotated, update them in Bland and place a test call that uses the affected tools.
+
+## SIP trunks
+
+If your trunk uses IP authentication only, no changes are needed. If you use passwords in both directions, complete both steps below.
+
+### Your phone system registers with Bland
+
+Bland rotated your registration password. Calls to Bland will fail until you update your phone system.
+
+1. Ask your phone system administrator to update the trunk with `PATCH /v1/sip/trunks/{id}`. Send the existing username in `register_auth.username` and a new password of 8 to 256 characters in `register_auth.password`.
+2. Save the one-time `register_password_for_pbx` value from the response. Enter **that value** as the password on your private branch exchange (PBX) or session border controller (SBC). It differs from the password you sent to Bland.
+3. Your system should reconnect automatically. Test one call in each direction.
+
+Keep your existing username, phone numbers, and server settings. If you use `us2.sip.bland.ai`, continue to use TLS on port `5061`.
+
+If you don't use the API or can't retrieve the one-time password, [contact Bland support](https://app.bland.ai/dashboard/support) for help with registration.
+
+### Bland places calls through your trunk
+
+If Bland uses a password to place calls through your trunk, rotate it on your phone system first. In Bland, open **SIP trunks**, select the trunk, and open **Configure**. Update **SIP password** and select **Save changes**. Place a test call through the trunk.
