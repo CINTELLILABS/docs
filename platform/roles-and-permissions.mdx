@@ -33,7 +33,7 @@ A member's role decides what they can do in the dashboard, and what a full-acces
 | Delete required checks                                                  |  Yes  |  Yes  |   Yes    |    No    |   No   |
 | Edit disposition drafts                                                 |  Yes  |  Yes  |   Yes    |   Yes    |   No   |
 | Publish, roll back, disable and delete dispositions                     |  Yes  |  Yes  |   Yes    |    No    |   No   |
-| Run and test tools                                                      |  Yes  |  Yes  |   Yes    |   Yes    |   No   |
+| Run and test saved tools                                                |  Yes  |  Yes  |   Yes    |   Yes    |   No   |
 | Create, edit and delete tools                                           |  Yes  |  Yes  |   Yes    |    No    |   No   |
 | Search knowledge bases                                                  |  Yes  |  Yes  |   Yes    |   Yes    |  Yes   |
 | Add, edit and delete knowledge sources                                  |  Yes  |  Yes  |   Yes    |    No    |   No   |
@@ -70,6 +70,8 @@ Some actions are never available through Norm or the Bland MCP, whatever your ro
 
 Norm also can't approve or reject its own requests. Decide them in the dashboard. Through the API, an approval decision needs a dashboard sign-in, so an API key or OAuth token can't make one.
 
+Testing an unsaved tool with `POST /v2/tools/test` returns `404` for every role.
+
 ## Assign roles
 
 Owners and admins add members and change their roles in **Settings > Users**. Through the API, use [Update Organization Members](/api-v1/patch/org_members) to add or remove a member, and [Update Organization Member Permissions](/api-v1/patch/org_member_permissions) to change a role.
@@ -83,6 +85,8 @@ Owners and admins add members and change their roles in **Settings > Users**. Th
 Each organization has one owner, usually the person who created it. The owner can't be changed or removed in the dashboard or through the API, and can't leave the organization. To transfer ownership, contact support. The previous owner becomes an admin.
 
 ## Roles and API keys
+
+Norm and the Bland MCP reject personal API keys that start with `user_`. If you authenticate with an API key, use a key for the organization you want to work in. The `x-bland-org-id` header cannot switch an organization key to another organization.
 
 A full-access API key acts as the member who created it. Most endpoints that are limited by role check that member's current role. Only owners and admins can create keys, so a full-access key usually has admin access.
 
