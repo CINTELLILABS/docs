@@ -12,7 +12,7 @@ description: "Remove a call's sensitive fields and associated content records wi
 
 You must be an owner or admin of the organization that owns the call. Use a full-access API key created by a member who currently holds either role. Restricted API keys are not supported. This endpoint handles one call per request; there is no bulk operation.
 
-The call must have ended and finished its post-call processing. A queued, scheduled, or live call, a pending recording upload, an active disposition run, or post-call processing that is still running returns `409`. Post-call processing covers the summary, analysis, citations, and the post-call webhook. A call returns `409 POST_CALL_PENDING` for 10 minutes after its last update, and for as long as its citation processing runs. [Stop the call](/api-v1/post/calls-id-stop) if it is live, wait for pending work to finish, and retry after a few minutes.
+The call must have ended and finished its post-call processing. A queued, scheduled, or live call, a pending recording upload, an active disposition run, an active judge, or post-call processing that is still running returns `409`. Post-call processing covers the summary, analysis, citations, waveform generation, evaluations, and the post-call webhook. A call returns `409 POST_CALL_PENDING` for 10 minutes after its last update, and while its recording, waveform, or evaluation processing runs. [Stop the call](/api-v1/post/calls-id-stop) if it is live, wait for pending work to finish, and retry after a few minutes.
 
 ### Headers
 
@@ -36,17 +36,19 @@ The call must have ended and finished its post-call processing. A queued, schedu
 
 Field scrubbing applies even when full-content retention is not enabled for your organization.
 
-- On the call: `summary`, `analysis_prompt`, `summary_prompt`, `objective`, `variables`, `request_data`, `query_string`, `to`, `from`, `caller_id`, `transferred_to`, `external_id`, `analysis`, `analysis_schema`, `pathway_logs`, `metadata`, `pathway_tags`, `available_tags`, `initial_memory_context`, `memory_changes`, and `retry_config` become null. `post_call_actions` becomes an empty array. Recording links and recording IDs are cleared.
-- On the call's saved context: destination, task, request data, first sentence, silence-end message, keywords, voicemail message, transfer numbers and lists, DTMF sequences, retry settings, pronunciation guide, guard rails, personas, voicemail SMS, and warm-transfer settings are cleared. Warm-transfer records lose dialed numbers and transfer configuration. Call metrics lose citation variables, analysis results, and utterance summaries.
+- On the call: `summary`, `analysis_prompt`, `summary_prompt`, `objective`, `variables`, `request_data`, `query_string`, `to`, `from`, `caller_id`, `transferred_to`, `external_id`, `analysis`, `analysis_schema`, `pathway_logs`, `metadata`, `pathway_tags`, `available_tags`, `initial_memory_context`, `memory_changes`, and `retry_config` become null. `post_call_actions` becomes an empty array. Error text, endpoint URLs, disposition labels, voicemail settings, answering-machine details, timezone, dispatch hours, screening, contact and memory links, and recording links and IDs are cleared. The legacy call snapshot receives the same cleanup while retaining billing fields.
+- On the call's saved context: destination, task, request data, first sentence, silence-end message, keywords, voicemail message, transfer numbers and lists, DTMF sequences, retry settings, pronunciation guide, guard rails, personas, voicemail SMS, warm-transfer settings, webhook URL, voice settings, and saved pathway graph are cleared. Warm-transfer records retain only proxy call IDs and states. Call metrics lose citation variables, analysis results, utterance summaries, interruptions, and waveform peaks.
 - Associated content: transcripts, corrected transcripts, pathway logs and events, LLM and translation logs, transcript reports, webhook logs, recording tokens, iteration logs, citation test cases and results, legacy disposition runs, agent messages and memory, event streams, knowledge-base query records and their search copies, guard-rail logs, call notes, tool logs, call-authentication sessions, analysis records, voicemail-detection results, flagged-node records, fallback caches, and saved handoff reads are removed. Disposition evidence is purged; remaining disposition run records lose their final payloads and error text, annotation explanations are emptied, and issue flags lose quoted transcript text.
 
-Pathway events and tool logs use the same call-time windows as the retention sweep. This is a bounded content cleanup, not an erasure of every stored copy. It does not recall webhooks or exports you already received, erase backups, or delete copies in analytics storage.
+Per-call dynamic data, raw requests, emotion records, pinned conversations, and saved test copies are removed. Saved judge results lose their reasoning, evidence, labels, errors, and audit content while keeping costs. Judge artifacts and annotations are removed. Terminal judge replies, simulation-run content, and attributable contact-memory history entries are cleared. Automation input, result, and error copies that identify the call are cleared from the call's creation date onward, including later copies.
+
+This is a bounded content cleanup, not an erasure of every stored copy. It does not recall webhooks or exports you already received, erase backups, or delete copies in analytics storage.
 
 ### What remains
 
-The call's identifiers, organization ownership, timestamps, completion and queue state, duration, billing fields, non-content metrics, retry/parent-call mappings, and graph/version references remain. Saved graph and tool configuration, voice settings, and model settings also remain. In particular, the call's `error_message` and stored `api_key` are **not** cleared. Do not use this endpoint as a guarantee that all customer data or credentials have been erased.
+The call's identifiers, organization ownership, timestamps, completion and queue state, duration, billing fields, non-content metrics, retry/parent-call mappings, and graph/version references remain. Source graph and tool definitions and model settings remain. The call's stored `api_key` is **not** cleared. Do not use this endpoint as a guarantee that all customer data or credentials have been erased.
 
-Re-analysis, corrected-transcript regeneration, citation backfill, and manual webhook creation cannot recreate the deleted content through those API paths. If you need to delete only audio and keep the transcript and other call content, use [Delete call recording](/api-v1/delete/calls-id-recording).
+Re-analysis, corrected-transcript regeneration, citation backfill, new evaluations, and manual webhook creation cannot recreate the deleted content through those API paths. If you need to delete only audio and keep the transcript and other call content, use [Delete call recording](/api-v1/delete/calls-id-recording).
 
 ### Response and retry behavior
 
@@ -55,7 +57,7 @@ Re-analysis, corrected-transcript regeneration, citation backfill, and manual we
 | `204` | The content cleanup completed. There is no response body. The call record remains. | Repeating the same request also returns `204`. |
 | `403` | Your credential is refused, or its creator is not an organization owner or admin. | Use a full-access key created by a current owner or admin. |
 | `404` | The call does not exist or belongs to another organization. | Check the call UUID and key. |
-| `409` | The call is live, queued, scheduled, busy, still saving audio, or still running post-call processing (`POST_CALL_PENDING`). | Wait for that work to end and retry. `POST_CALL_PENDING` clears 10 minutes after the call's last update once citation processing has finished. |
+| `409` | The call is live, queued, scheduled, busy, still saving audio, or still running post-call processing (`POST_CALL_PENDING`). | Wait for that work to end and retry. `POST_CALL_PENDING` clears 10 minutes after the call's last update once recording, waveform, evaluation, and judge work has finished. |
 | `500` | Cleanup did not finish. Some content may already be removed. | Retry the same request with the same options; completed cleanup steps are safe to repeat. |
 
 ---
