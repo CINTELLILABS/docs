@@ -66,7 +66,9 @@ Some actions are never available through Norm or the Bland MCP, whatever your ro
 - List the other organizations you belong to, or create, delete or leave an organization.
 - Change members, roles, invites, data retention or organization settings. Norm and the MCP can still read them.
 - Open the billing portal, deploy releases, or view or rotate webhook signing keys.
-- Create integration connect links or widget chat tokens.
+- Create integration connect links, reconnect an integration, or create widget chat tokens.
+- Run a tool that hasn't been saved, or set or change a secret's refresh request. Norm and the MCP can still store a secret's value, and save and run tools.
+- Use endpoints outside `/v1/` and `/v2/`, such as `/billing`, except `GET /user/logs`, `POST /inbound/update_label` and `POST /numbers/purchase`.
 
 Norm also can't approve or reject its own requests. Decide them in the dashboard. Through the API, an approval decision needs a dashboard sign-in, so an API key or OAuth token can't make one.
 
@@ -86,7 +88,9 @@ Each organization has one owner, usually the person who created it. The owner ca
 
 ## Roles and API keys
 
-Norm and the Bland MCP reject personal API keys that start with `user_`. If you authenticate with an API key, use a key for the organization you want to work in. The `x-bland-org-id` header cannot switch an organization key to another organization.
+Norm and the Bland MCP reject personal API keys that start with `user_`. If you authenticate with an API key, use a key for the organization you want to work in. The `x-bland-org-id` header cannot switch an organization key to another organization. Send the key in the `Authorization` header; `/v1/mcp` doesn't read `x-api-key`.
+
+An app connected to the Bland MCP with OAuth acts only in the organization it was connected to, even when you belong to others.
 
 A full-access API key acts as the member who created it. Most endpoints that are limited by role check that member's current role. Only owners and admins can create keys, so a full-access key usually has admin access.
 
