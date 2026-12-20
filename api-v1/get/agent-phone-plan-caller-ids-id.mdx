@@ -1,0 +1,93 @@
+---
+title: "Get Caller ID"
+api: "GET https://api.bland.ai/v1/agent/phone_plan/caller_ids/{id}"
+description: "Get one of your verified caller IDs, and check whether a pending verification has finished."
+---
+
+### Overview
+
+Returns one of your organization's caller IDs. While a verification is `pending`, each request checks whether the code was entered, so poll this after [Verify Caller ID](/api-v1/post/agent-phone-plan-caller-ids) until `status` is `verified` or `expired`. Every few seconds is enough.
+
+Caller IDs are addressed by `id` instead of phone number so personal numbers never appear in URLs or access logs.
+
+<Note>
+Requires an organization API key or dashboard session. Any member of the organization can read caller IDs, including after the [Agent Phone Plan](/platform/agent-phone-plan) ends.
+</Note>
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your organization API key.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  The caller ID's `id`, from [Verify Caller ID](/api-v1/post/agent-phone-plan-caller-ids) or [List Caller IDs](/api-v1/get/agent-phone-plan-caller-ids).
+</ParamField>
+
+### Response
+
+<ResponseField name="data" type="object">
+  The caller ID record.
+
+  <Expandable title="properties">
+    <ResponseField name="id" type="string">
+      Unique identifier for this caller ID.
+    </ResponseField>
+    <ResponseField name="phone_number" type="string">
+      The number in E.164 format.
+    </ResponseField>
+    <ResponseField name="status" type="string">
+      `pending`, `verified`, or `expired`.
+    </ResponseField>
+    <ResponseField name="is_default" type="boolean">
+      `true` when Agent Phone Plan calls placed without `from` show this number.
+    </ResponseField>
+    <ResponseField name="verified_at" type="string | null">
+      ISO 8601 timestamp when verification completed, or `null` if not verified.
+    </ResponseField>
+    <ResponseField name="created_at" type="string">
+      ISO 8601 timestamp when verification started.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="errors" type="null | array">
+  `null` on success.
+</ResponseField>
+
+<RequestExample>
+```bash cURL
+curl -X GET https://api.bland.ai/v1/agent/phone_plan/caller_ids/33333333-3333-4333-8333-333333333333 \
+  -H "authorization: <org-api-key>"
+```
+</RequestExample>
+
+<ResponseExample>
+```json Verified (200)
+{
+  "data": {
+    "id": "33333333-3333-4333-8333-333333333333",
+    "phone_number": "+15551234567",
+    "status": "verified",
+    "is_default": false,
+    "verified_at": "2026-12-04T12:01:15.000Z",
+    "created_at": "2026-12-04T12:00:00.000Z"
+  },
+  "errors": null
+}
+```
+
+```json Not found (404)
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "NOT_FOUND",
+      "message": "This number isn't one of your caller IDs."
+    }
+  ]
+}
+```
+</ResponseExample>

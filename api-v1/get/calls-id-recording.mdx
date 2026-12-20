@@ -4,14 +4,18 @@ api: "GET https://api.bland.ai/v1/recordings/{call_id}"
 description: "Retrieve an audio stream for a call recording."
 ---
 
+Recording URLs require authentication. Send your API key in the `authorization` header. The `recording_url` returned by [Call Details](/api-v1/get/calls-id) is this endpoint, so the same header applies when you open that URL.
+
+A browser can't send your API key, so don't link your own users directly to a recording URL. To play recordings in your own app, fetch the recording on your server with your API key and stream the audio to your users. Keep your API key on your server.
+
 ### Headers
 
 <ParamField header="authorization" type="string" required={true}>
-  Your API key for authentication.
+  Your API key for authentication. The key must belong to the organization that made the call.
 </ParamField>
 
 <ParamField header="content-type" type="string" required={false}>
-  Audio content type requested: `"audio/mpeg"` (MP3) or `"audio/wav"` (WAV). Defaults to WAV.
+  Audio format to return: `"audio/mpeg"` (MP3), `"audio/wav"` (WAV), or `"audio/ogg"` (OGG). Defaults to WAV. OGG is not available for recordings stored with Twilio.
 </ParamField>
 
 ### Path Parameters
@@ -22,8 +26,8 @@ description: "Retrieve an audio stream for a call recording."
 
 ### Query Parameters
 
-<ParamField query="..." type="any" required={false}>
-  Any additional query parameters will be passed through to the underlying recording URL.
+<ParamField query="RequestedChannels" type="integer" required={false}>
+  `1` for a mono recording or `2` for a dual-channel recording. Other query parameters are not forwarded.
 </ParamField>
 
 ### Response
@@ -33,10 +37,57 @@ description: "Retrieve an audio stream for a call recording."
 </ResponseField>
 
 <ResponseField name="errors" type="null|array">
-  `null` on success, or an array of error objects if access fails.
+  `null` on success, or an array of error objects if access fails:
+
+  - `401` `AUTHORIZATION_REQUIRED`: the request has no API key, or the key was not accepted.
+  - `404` `CALL_RECORDING_NOT_FOUND`: the call has no recording, or it belongs to another organization.
+  - `404` `RECORDING_NOT_FOUND`: the recording was not found in storage, or is not available in the requested format.
+  - `502` `RECORDING_UNAVAILABLE`: the recording could not be fetched from storage. Try again later.
 </ResponseField>
 
+<RequestExample>
+```bash cURL
+curl -L "https://api.bland.ai/v1/recordings/<call_id>" \
+  -H "authorization: <api-key>" \
+  -H "content-type: audio/mpeg" \
+  -o recording.mp3
+```
+
+```javascript Node.js (stream to your users)
+import { Readable } from "node:stream";
+
+// A route on your own server, for example GET /recordings/:callId
+app.get("/recordings/:callId", async (req, res) => {
+  const upstream = await fetch(
+    `https://api.bland.ai/v1/recordings/${req.params.callId}`,
+    {
+      headers: {
+        authorization: process.env.BLAND_API_KEY,
+        "content-type": "audio/mpeg",
+      },
+    },
+  );
+  if (!upstream.ok) return res.status(upstream.status).end();
+
+  res.setHeader("Content-Type", "audio/mpeg");
+  Readable.fromWeb(upstream.body).pipe(res);
+});
+```
+</RequestExample>
+
 <ResponseExample>
+```json Response (unauthorized)
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "AUTHORIZATION_REQUIRED",
+      "message": "Authorization required"
+    }
+  ]
+}
+```
+
 ```json Response (not found)
 {
   "data": null,

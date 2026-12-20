@@ -1,54 +1,115 @@
 ---
-title: Webhook Signing
-description: "Verify that webhooks come from Bland by checking the HMAC signature in the X-Webhook-Signature header."
+title: "Webhook signing"
+description: "Verify that webhooks come from Bland by checking the HMAC-SHA256 signature in the X-Webhook-Signature header, using the signing secret Bland generates for your organization."
 ---
 
-Bland webhooks are signed with a secret key to ensure that they are not tampered with in transit and to confirm that they were sent by Bland.
+Bland signs the webhooks it sends, such as post-call webhooks, with your organization's signing secret. Check the signature to confirm a request came from Bland and wasn't changed on the way.
 
-## Signing Webhooks
+## Get your signing secret
 
-When Bland sends a webhook, it calculates a signature using the HMAC algorithm with the SHA-256 hash function. The signature is then included in the `X-Webhook-Signature` header of the request.
+Bland generates the secret for you. You can't set your own value.
 
-To create a webhook signing secret, first go to the [Account Settings in the Dev Portal](https://app.bland.ai/dashboard?page=settings) and click on the "Keys" tab.
+1. In the dashboard, open **Settings**, then **Organization**.
+2. Under **Webhook**, find **Signing secret** and select **Generate signing secret**.
+3. Copy the secret and store it on your server, for example in an environment variable. Bland shows it only once.
 
-Here you can create a new secret by clicking "Replace Secret". It will only be shown once, so save it securely.
+The secret is a 64-character hex string. Only owners and admins can generate or replace it.
 
-## Verifying Webhooks
+## How Bland signs a webhook
 
-To verify a webhook, you need to calculate the HMAC signature of the request body using the secret key and compare it to the signature in the `X-Webhook-Signature` header.
+Bland computes an HMAC-SHA256 of the exact request body, using your signing secret as the key. It sends the hex digest in the `X-Webhook-Signature` header.
 
-Note that you must first create a webhook signing secret in the [Account Settings in the Dev Portal](https://app.bland.ai/dashboard?page=settings).
+If your organization has no signing secret, Bland still sends the header, but it's empty.
 
-Here is an example of how to verify a webhook in Node.js:
-```javascript
+## Verify a webhook
+
+1. Read the raw request body before you parse it as JSON.
+2. Compute an HMAC-SHA256 of the raw body, with your signing secret as the key, and hex-encode the result. Use the secret as plain text. Don't hex-decode it first.
+3. Compare your result with the `X-Webhook-Signature` header using a constant-time comparison.
+4. Reject the request if they don't match.
+
+Don't sign a re-serialized body, such as `JSON.stringify(req.body)`. It can differ from the bytes Bland signed, and then the signature never matches.
+
+<CodeGroup>
+
+```javascript Node.js (Express)
 const crypto = require('node:crypto');
+const express = require('express');
 
-function verifyWebhookSignature(key, data, signature) {
+const app = express();
 
-	const expectedSignature = crypto.createHmac('sha256', key)
-        .update(data)
-        .digest('hex');
-
-	return expectedSignature === signature;
+function isValidSignature(rawBody, signature, secret) {
+  if (!signature) return false;
+  const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+  const a = Buffer.from(expected);
+  const b = Buffer.from(signature);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-//...
-
-app.post('/webhook', (req, res) => {
-    const isValid = verifyWebhookSignature(
-        process.env.WEBHOOK_SECRET,
-        JSON.stringify(req.body),
-        req.headers['x-webhook-signature']
-    );
-
-    //...
+// express.raw keeps the body as the exact bytes Bland sent.
+app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) => {
+  const signature = req.get('X-Webhook-Signature');
+  if (!isValidSignature(req.body, signature, process.env.BLAND_WEBHOOK_SECRET)) {
+    return res.sendStatus(401);
+  }
+  const payload = JSON.parse(req.body.toString('utf8'));
+  // Handle the webhook.
+  res.sendStatus(200);
 });
 ```
 
+```python Python (Flask)
+import hashlib
+import hmac
+import os
 
+from flask import Flask, abort, request
 
+app = Flask(__name__)
+SECRET = os.environ["BLAND_WEBHOOK_SECRET"].encode()
 
+@app.post("/webhook")
+def webhook():
+    raw_body = request.get_data()
+    expected = hmac.new(SECRET, raw_body, hashlib.sha256).hexdigest()
+    signature = request.headers.get("X-Webhook-Signature", "")
+    if not hmac.compare_digest(expected, signature):
+        abort(401)
+    payload = request.get_json()
+    # Handle the webhook.
+    return "", 200
+```
 
+</CodeGroup>
+
+## Replace your signing secret
+
+Select **Replace signing secret** in the same place. Bland disables the old secret, generates a new one, and shows the new one once. Update your server in the same step.
+
+## FAQ
+
+<AccordionGroup>
+  <Accordion title="Where do I find my webhook signing secret?">
+    In the dashboard, under **Settings** > **Organization** > **Webhook** > **Signing secret**. Bland shows the value only once, when it's generated. If you didn't save it, replace it to get a new one.
+  </Accordion>
+  <Accordion title="Can I set my own webhook signing secret?">
+    No. Bland generates every signing secret. A value you make yourself won't match the signature Bland sends.
+  </Accordion>
+  <Accordion title="Why doesn't my webhook signature match?">
+    Check these, in order:
+
+    - The secret on your server is the current one Bland generated, not a value you made or one from before a replacement.
+    - You sign the raw request body, not a re-serialized copy.
+    - You use the secret as plain text, not hex-decoded.
+    - Your organization has a signing secret. Without one, the header is empty.
+  </Accordion>
+  <Accordion title="What happens when I replace my signing secret?">
+    Bland disables the old secret and you can't get it back. Update your server right away. See [Replace your signing secret](#replace-your-signing-secret).
+  </Accordion>
+  <Accordion title="Does Bland sign requests from my agent's tools?">
+    No. Requests from tools you build in the agent builder aren't signed. To authenticate them, add your own auth header to the tool.
+  </Accordion>
+</AccordionGroup>
 
 ---
 
