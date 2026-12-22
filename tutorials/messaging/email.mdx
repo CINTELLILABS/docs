@@ -1,0 +1,46 @@
+---
+title: "Email"
+description: "Connect an email address to an agent, verify DNS and read email threads in Conversations."
+---
+
+Email is available to selected organizations. You need an owner, admin or operator role to connect an address. If your organization limits access by environment, you need access to both environments. For a custom domain, ask your DNS administrator to help. For forwarding, you also need a mail administrator.
+
+## Choose how to receive email
+
+Open your agent and select **Channels > Email**. Under **Organization domains**, choose a domain type and click **Add domain**.
+
+| Type | Use it when | What changes |
+| --- | --- | --- |
+| Bland hosted | You want to test without changing DNS | Use the domain shown in the dashboard. Recipients, including CC and BCC, must be verified organization members unless Bland approves external delivery. |
+| Dedicated subdomain | You have a new subdomain such as `mail.example.com` | The receiving MX record routes all mail for that subdomain to Bland. Use a subdomain without existing inboxes. |
+| Existing domain with forwarding | You already receive mail at an address such as `support@example.com` | Keep your existing receiving MX records. Forward only the addresses you connect. |
+
+## Verify a custom domain
+
+1. Copy the TXT ownership record, DKIM CNAME records and MAIL FROM MX and TXT records into DNS. For a dedicated subdomain, add the receiving MX record too.
+2. Select **Check verification**. Provisioning can take time. Return to the domain for the DKIM records if they have not appeared yet.
+3. Wait for **Verified**. The DMARC result is advisory. Review it with your mail administrator.
+
+If verification stays pending, check whether your DNS provider adds the zone name automatically. Avoid duplicating it. Enter the MX priority separately if your provider has a priority field. Confirm each DKIM record is a DNS-only CNAME. Check the MAIL FROM records under the displayed bounce domain. Keep your existing root MX records when using forwarding. After correcting DNS, check verification again.
+
+## Connect an address
+
+1. Under **Email addresses**, enter the part before `@`, choose a verified domain and select **Create address**.
+2. Choose **Test** or **Production** and select **Connect address**. Test pins the version at connection time. Changing environments or disconnecting closes open conversations.
+3. Set the sender name, automatic replies, reply-all limit and idle timeout. The default timeout is seven days. Add handoff inboxes if a person should take over. Replies sent from their inboxes stay outside the transcript.
+4. Add a logo, accent color and footer. Include a postal address before initiating email, except for member-only hosted use. Review the sample and select **Save settings**.
+5. For an existing domain, configure forwarding below. Turn on **Email** when ready. This switch covers both environments for the agent and works independently of Messages.
+
+### Google Workspace
+
+In the Google Admin console, open **Apps > Google Workspace > Gmail > Routing**. Add a recipient address map from your connected address to its exact forwarding target in Bland. Choose whether to keep a copy in the original inbox. Save the rule. See [Google Workspace routing guidance](https://support.google.com/a/answer/2707558).
+
+### Microsoft 365
+
+In the Microsoft 365 admin center, open **Users > Active users** and select the mailbox. Under **Mail**, manage forwarding, enable it and enter the forwarding target shown for that address. Choose whether to keep a copy and save. If external forwarding is blocked, ask your administrator to review the policy for this mailbox. See [Microsoft's forwarding instructions](https://learn.microsoft.com/en-us/microsoft-365/admin/email/configure-email-forwarding).
+
+## Check a thread
+
+Send a message from an eligible test inbox. Filter **Conversations** by **Email**, then by address or status. Open the thread to check recipients, delivery, attachments and any reason for skipping a reply. A later reply can reopen a closed thread. A thread retired under your retention policy stays closed.
+
+If sending pauses after bounces or complaints, review recipient consent and remove invalid addresses. Contact support to resume. For programmatic setup, see the [Email API](/api-v2/email).
