@@ -17,27 +17,31 @@ description: "Retrieve SIP call logs for a phone number with cursor-based pagina
 </ParamField>
 
 <ParamField query="limit" type="number">
-  Maximum number of calls to return. Default: 50.
+  Maximum number of calls to return. Default: 100. Maximum: 500.
 </ParamField>
 
 <ParamField query="before" type="string">
-  Cursor for pagination. Pass the `call_id` of the last call from the previous page to fetch the next page.
+  Cursor for pagination. Pass the `start_time` of the last call from the previous page to fetch the next page.
 </ParamField>
 
 ### Response
 
 <ResponseField name="calls" type="array">
-  Array of call records. Each includes:
-  - `call_id` (string) — Unique SIP Call-ID
-  - `direction` (string) — `"inbound"` or `"outbound"`
-  - `from` (string) — Caller number
-  - `to` (string) — Callee number
-  - `status` (string) — Final SIP status (e.g., `"200 OK"`, `"486 Busy"`)
-  - `sip_code` (number) — SIP response code
-  - `duration_seconds` (number) — Call duration
-  - `started_at` (string) — ISO 8601 timestamp
-  - `ended_at` (string) — ISO 8601 timestamp
-  - `source_ip` (string) — Source IP address
+  Array of call records, newest first. Each includes:
+  - `callid` (string): SIP Call-ID
+  - `direction` (string): `"inbound"` or `"outbound"`
+  - `start_time` (string): ISO 8601 timestamp of the INVITE
+  - `end_time` (string | null): ISO 8601 timestamp of the BYE, or `null` if none was captured
+  - `duration_s` (number | null): Call duration in seconds, or `null` if the call has no end time
+  - `from_uri` (string): SIP URI of the caller
+  - `to_uri` (string): SIP URI of the callee
+  - `from_user` (string): Caller number or SIP user
+  - `to_user` (string): Callee number or SIP user
+  - `connect_code` (string): SIP response code to the INVITE
+  - `connect_reason` (string): SIP reason phrase to the INVITE
+  - `src_ip` (string | null): Source IP address of the INVITE. `null` when the INVITE came from Bland's side of the call.
+
+  Bland's internal network addresses and credentials never appear in these fields. Where one would appear, it reads `[internal]` or `[redacted]`.
 </ResponseField>
 
 ```json Example Request
@@ -51,16 +55,18 @@ curl -X GET 'https://api.bland.ai/v1/sip/calls?phone_number=%2B14150000000&limit
   "data": {
     "calls": [
       {
-        "call_id": "abc123@sip.bland.ai",
+        "callid": "abc123@sip.bland.ai",
         "direction": "outbound",
-        "from": "+14150000000",
-        "to": "+15105551234",
-        "status": "200 OK",
-        "sip_code": 200,
-        "duration_seconds": 45,
-        "started_at": "2026-03-09T11:00:00Z",
-        "ended_at": "2026-03-09T11:00:45Z",
-        "source_ip": "35.80.235.26"
+        "start_time": "2026-03-09T11:00:00Z",
+        "end_time": "2026-03-09T11:00:45Z",
+        "duration_s": 45,
+        "from_uri": "sip:+14150000000@sip.bland.ai",
+        "to_uri": "sip:+15105551234@sip.example.com",
+        "from_user": "+14150000000",
+        "to_user": "+15105551234",
+        "connect_code": "200",
+        "connect_reason": "OK",
+        "src_ip": null
       }
     ]
   },
