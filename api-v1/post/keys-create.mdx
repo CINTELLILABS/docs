@@ -4,20 +4,24 @@ api: "POST https://api.bland.ai/keys/create"
 description: "Create a full-access or restricted API key for your organization."
 ---
 
-### Headers
+### Before you create a key
 
-<ParamField header="authorization" type="string" required>
-  Your API key for authentication. Restricted keys cannot create keys, so use a full-access key.
-</ParamField>
+Sign in as an organization owner or admin. Open **Settings → API keys** in the dashboard and select **Create API key**. Only the V2 dashboard lets you choose an [expiration](#expiration).
+
+This endpoint requires a recent dashboard sign-in. You can't use an API key to create another key. Even a full-access key receives `403 DASHBOARD_REQUIRED`. If you see `403 RECENT_SIGN_IN_REQUIRED`, sign out and sign in again, then retry within 15 minutes.
 
 ### Body
 
 <ParamField body="type" type="string" required>
-  The kind of key to create. Use `org` for an organization key. Restricted keys require `org`.
+  Use `org` for an organization key.
 </ParamField>
 
-<ParamField body="target_id" type="string">
-  The ID of your organization. Required when `type` is `org`. The key is created for the organization your credentials belong to, and you must be an owner or admin of it.
+<ParamField body="target_id" type="string" required>
+  The ID of the organization selected in the dashboard. Without a selected organization, creation returns `400 ORG_CONTEXT_REQUIRED`. A different ID returns `403 ORG_CONTEXT_MISMATCH`.
+</ParamField>
+
+<ParamField body="ttl_days" type="number | null">
+  Choose `1`, `7`, `30`, `90`, or `365`. Omit this field or pass `null` for no expiration. Strings, other values and a supplied `expires_at` return `400 INVALID_KEY_EXPIRATION`. If the deployment cannot enforce expiration, a request with a lifetime returns `409 KEY_EXPIRATION_UNAVAILABLE`.
 </ParamField>
 
 <ParamField body="name" type="string">
@@ -29,7 +33,7 @@ description: "Create a full-access or restricted API key for your organization."
 
   When present, it must be a non-empty list of the permissions in [Restricted keys](#restricted-keys), which also says what each one allows.
 
-  Restricted key creation is rolling out by organization. When it is not enabled for yours, the request returns `403` with the error `SCOPED_KEYS_NOT_ENABLED`. When your organization runs on a pinned deployment, the request returns `409` with the error `RESTRICTED_KEYS_UNAVAILABLE`. See [Pinned deployments](#pinned-deployments). When your organization has no full-access key, the request returns `409` with the error `NO_FULL_ACCESS_KEY`. See [Keep one full-access key](#keep-one-full-access-key).
+  Restricted key creation is rolling out by organization. When it is not enabled for yours, the request returns `403` with the error `SCOPED_KEYS_NOT_ENABLED`. When your organization runs on a pinned deployment, the request returns `409` with the error `RESTRICTED_KEYS_UNAVAILABLE`. See [Pinned deployments](#pinned-deployments) and [Keep one full-access key](#keep-one-full-access-key).
 </ParamField>
 
 ### Response
@@ -46,6 +50,10 @@ description: "Create a full-access or restricted API key for your organization."
   The key's name, or `null` if it has none.
 </ResponseField>
 
+<ResponseField name="data.expires_at" type="string | null">
+  The UTC deadline in ISO 8601 format, or `null` for no expiration.
+</ResponseField>
+
 <ResponseField name="data.scopes" type="string[] | null">
   The permissions the key holds, with implied permissions included. `null` means the key has full access.
 </ResponseField>
@@ -53,6 +61,16 @@ description: "Create a full-access or restricted API key for your organization."
 <ResponseField name="errors" type="null | array">
   `null` on success, or a list of errors.
 </ResponseField>
+
+## Expiration
+
+Choose **No expiration** (the default) or a lifetime for either **Full access** or **Restricted**. A day is exactly 24 hours from creation. For example, a seven-day key created at 16:30 UTC on December 17 expires at 16:30 UTC on December 24. Existing keys keep their lifetimes.
+
+**Settings → API keys** shows **Expires soon** in the last seven days. Where email is available, owners and admins receive reminders seven days and 24 hours before expiration. For a one-day or seven-day key, the creation email includes the first warning.
+
+To change a deadline, create a replacement, update every application that uses the old key and verify the new key works. Then revoke the old key. You can't extend or reactivate a key.
+
+At the deadline, new requests return [`401 API_KEY_EXPIRED`](/api-v2/overview#base-url-and-authentication). Active calls finish, scheduled calls keep their original start times and accepted batches can complete all their original calls. Uploading a file alone does not authorize a batch. New submissions, retries you request and changes that add work require a valid credential. An open stream can finish the current operation but can't accept new work.
 
 ## Restricted keys
 
@@ -83,7 +101,8 @@ You must be an owner or admin of your organization.
 1. Go to Settings > API keys and select **Create API key**.
 2. Optionally, enter a name. Under **Permissions**, choose **Restricted**. If you don't see **Restricted**, see [Pinned deployments](#pinned-deployments).
 3. Pick at least one permission. In the grid, a resource and an action together make a permission. For example, **Calls** and **Read** is `calls:read`, and **Evals** and **Manage** is `evals:run`. A permission that another pick includes shows as checked and locked.
-4. Select **Create API key**, then copy the key. Bland shows the full key only once.
+4. If available, choose an **Expiration** or keep **No expiration**.
+5. Select **Create API key**, then copy the key. Bland shows the full key only once.
 
 ### Permissions that include others
 
@@ -126,7 +145,7 @@ New endpoints are denied to restricted keys until they are assigned a permission
 
 ### Restricted keys belong to the organization
 
-A restricted key keeps working when the member who created it leaves the organization, changes role, or is banned. The key list shows who created each key so an admin can review it, and an admin revokes a key with [Delete API Key](/api-v1/delete/keys-delete). Someone who leaves with a copy of a key keeps its access until an admin deletes it, so revoke keys as part of offboarding.
+A restricted key keeps working when the member who created it leaves the organization, changes role, or is banned. The key list shows who created each key. Someone who leaves with a copy keeps access until the key expires or you [revoke it](/api-v1/delete/keys-delete). Review and revoke keys as part of offboarding.
 
 ### Pinned deployments
 
@@ -134,7 +153,9 @@ Restricted keys are not available to organizations on a pinned deployment. When 
 
 ### Keep one full-access key
 
-Your organization must keep at least one full-access key while it has restricted keys. Live calls and dashboard sessions depend on it. [Delete API Key](/api-v1/delete/keys-delete) refuses to delete the last one, and creating a restricted key while your organization has none returns `409` with the error `NO_FULL_ACCESS_KEY`.
+Live calls and dashboard sessions depend on an active full-access key with no expiration. Keep at least one while your organization has any active restricted or expiring key. Temporary system keys do not count.
+
+If your organization has no qualifying key, creating a restricted or expiring key returns `409 NO_FULL_ACCESS_KEY`. This can happen when you remove a member whose key was the last one. In **Settings → API keys**, create a key with **Full access** and **No expiration** first.
 
 <ResponseExample>
 ```json Full access
@@ -142,6 +163,7 @@ Your organization must keep at least one full-access key while it has restricted
   "data": {
     "key": "org_9f3c...",
     "name": "Production server",
+    "expires_at": null,
     "scopes": null
   },
   "errors": null
@@ -153,6 +175,7 @@ Your organization must keep at least one full-access key while it has restricted
   "data": {
     "key": "org_s_4b1e...",
     "name": "Pathway CI",
+    "expires_at": "2027-01-16T16:30:00.000Z",
     "scopes": ["agents:read", "agents:write", "calls:create", "calls:stop"]
   },
   "errors": null
