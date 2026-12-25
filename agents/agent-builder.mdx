@@ -148,6 +148,30 @@ With memory on, a memory schema section appears below the toggle, where you defi
 
 Advanced settings also cover context management, excluding responses from logs, and image sending.
 
+### Languages
+
+Bland agents can hold calls in many languages. Set your agent's language under **Languages** on the Settings tab. There are three kinds of option:
+
+- **A single language**, such as Spanish (Latin America). Pick this when you know what your callers speak. It's the most accurate option. Less common languages are listed under Babel languages, such as Babel (Arabic).
+- **Fluent**, for callers who may switch languages during a call. Best for widely spoken languages such as English, Spanish, French, and German.
+- **Babel**, for callers who may switch between less common languages.
+
+The agent's [voice](/tts/voices) speaks whatever the agent writes, so pick one that sounds natural in your language. To keep replies in one language, also say so in the prompt, for example: "Always reply in Spanish."
+
+For calls you send through the API, set [`language`](/api-v1/post/calls#param-language) on Send Call. A language set on a phone number overrides the agent's setting for calls to that number.
+
+#### Translation
+
+Calls have no translation step. Each part of the call works in the caller's language:
+
+1. Speech recognition transcribes the caller in the call's language. With Fluent or Babel, it detects the language of each thing the caller says.
+2. The agent's language model reads that transcript and writes its reply in the same language. Bland tells the model to answer in the language the caller speaks.
+3. The agent's voice speaks the reply.
+
+The transcript and [post-call webhook](/tutorials/post-call-webhooks) keep the conversation as it was spoken. To read a call in English, open it in [Conversations](/agents/conversations#a-call) and select **Translate to English**. Bland translates it when you ask and doesn't save the translation, so the original transcript stays the record of the call.
+
+If a call must include exact wording, such as a legal disclosure or consent language, write that wording in the prompt in the caller's language. Otherwise the model words it in that language itself. Before you go live, run a [simulation](/agents/evaluations#write-a-test-case) in each language you plan to use.
+
 ### Delete an agent
 
 Open the agent, go to the Settings tab, and scroll to the bottom. The **Delete agent** box is the last thing on the tab, below every other setting.
