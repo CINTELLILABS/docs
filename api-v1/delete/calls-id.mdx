@@ -1,0 +1,69 @@
+---
+title: "Delete call content"
+api: "DELETE https://api.bland.ai/v1/calls/{call_id}"
+description: "Remove a call's sensitive fields and associated content records without deleting the call record."
+---
+
+<Warning>
+  This endpoint does **not** delete the top-level `calls` record. It removes the fields and associated records listed below. The call remains in call lists and [Call Details](/api-v1/get/calls-id), with its scrubbed fields empty. You cannot restore the removed content.
+</Warning>
+
+### Prerequisites
+
+You must be an owner or admin of the organization that owns the call. Use a full-access API key created by a member who currently holds either role. Restricted API keys are not supported. This endpoint handles one call per request; there is no bulk operation.
+
+The call must have ended and finished its post-call processing. A queued, scheduled, or live call, a pending recording upload, an active disposition run, an active judge, or post-call processing that is still running returns `409`. Post-call processing covers the summary, analysis, citations, waveform generation, evaluations, and the post-call webhook. A call returns `409 POST_CALL_PENDING` for 10 minutes after its last update, and while its recording, waveform, or evaluation processing runs. [Stop the call](/api-v1/post/calls-id-stop) if it is live, wait for pending work to finish, and retry after a few minutes.
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your organization's full-access API key.
+</ParamField>
+
+### Path parameters
+
+<ParamField path="call_id" type="string" required>
+  The call's UUID. Unlike Call Details, this endpoint does not accept an `external_id`.
+</ParamField>
+
+### Body
+
+<ParamField body="delete_recording" type="boolean" default="false">
+  Also delete audio from your own Twilio account. Bland-hosted recordings and audio tracks are deleted regardless of this option. When `false`, audio in your own Twilio account remains there, but Bland clears its recording link. This option does not change which transcript or call fields are scrubbed.
+</ParamField>
+
+### What is removed
+
+Field scrubbing applies even when full-content retention is not enabled for your organization.
+
+- On the call: `summary`, `analysis_prompt`, `summary_prompt`, `objective`, `variables`, `request_data`, `query_string`, `to`, `from`, `caller_id`, `transferred_to`, `external_id`, `analysis`, `analysis_schema`, `pathway_logs`, `metadata`, `pathway_tags`, `available_tags`, `initial_memory_context`, `memory_changes`, and `retry_config` become null. `post_call_actions` becomes an empty array. Error text, endpoint URLs, voicemail settings, raw answering-machine details, dispatch hours, screening, and recording links and IDs are cleared. The legacy call snapshot receives the same cleanup while retaining billing fields.
+- On the call's saved context: destination, task, request data, first sentence, silence-end message, keywords, voicemail message, transfer numbers and lists, DTMF sequences, retry settings, pronunciation guide, guard rails, personas, voicemail SMS, warm-transfer settings, webhook URL, voice settings, and saved pathway graph are cleared. Warm-transfer records retain only proxy call IDs and states. Call metrics lose citation variables, analysis results, utterance summaries, interruptions, and waveform peaks.
+- Associated content: transcripts, corrected transcripts, pathway logs and events, LLM and translation logs, transcript reports, webhook logs, recording tokens, iteration logs, citation test cases and results, legacy disposition runs, agent messages and memory, event streams, knowledge-base query records and their search copies, guard-rail logs, call notes, tool logs, call-authentication sessions, analysis records, voicemail-detection results, flagged-node records, fallback caches, and saved handoff reads are removed. Disposition evidence is purged; remaining disposition run records lose their final payloads and error text, annotation explanations are emptied, and issue flags lose quoted transcript text.
+
+Per-call dynamic data, emotion records, pinned conversations, and saved test copies other than pathway test cases are removed. Raw requests are removed only within the call's UTC date window: from the day before the earlier of its creation or start through the day after its latest recorded end. Without a creation timestamp, raw requests remain. Saved judge results lose their reasoning, evidence, labels, errors, and audit content while keeping costs. Judge artifacts and annotations are removed. Judge replies, simulation-run content, and matching contact-memory history entries in the call's linked memory or contact are cleared. Unfinished judge requests are marked failed before their saved replies are cleared. Automation input, result, and error copies that identify the call are cleared from the call's creation date onward, including later copies and the linked automation that created the call before that date.
+
+This is a bounded content cleanup, not an erasure of every stored copy. Saved pathway test cases and raw requests outside the date window remain. It does not recall webhooks or exports you already received, erase backups, or physically delete copies in analytics storage. Supported analytics and citation readers suppress deleted call content, including cached copies.
+
+### What remains
+
+The call's identifiers, organization ownership, timestamps, completion and queue state, duration, billing fields, non-content metrics, retry/parent-call mappings, and graph/version references remain. The call's `answered_by`, `disposition_tag`, `timezone`, `latency_metrics`, contact link, and memory link also remain. Source graph and tool definitions and model settings remain. The call's stored `api_key` is **not** cleared. Do not use this endpoint as a guarantee that all customer data or credentials have been erased.
+
+Re-analysis, corrected-transcript regeneration, citation backfill, new evaluations, and manual webhook creation cannot recreate the deleted content through those API paths. If you need to delete only audio and keep the transcript and other call content, use [Delete call recording](/api-v1/delete/calls-id-recording).
+
+### Automatic retention
+
+Your organization's enabled retention rules also remove call content when the retention period expires. With full-content retention enabled, Transcript retention uses the same bounded per-call cleanup while preserving the operational fields listed above. Recordings follow their separate retention rule. Full-content retention protects queued, scheduled, and unfinished calls. Without it, automatic retention does not add those holds: it can delete an older call's transcripts or recordings before the call finishes or runs. Both modes keep at least one hour of grace measured from the recorded start plus duration, or from creation when no start is recorded. Self-service retention rules still require at least 14 days.
+
+### Response and retry behavior
+
+| Status | Meaning | Next step |
+| --- | --- | --- |
+| `204` | The content cleanup completed. There is no response body. The call record remains. | Repeating the same request also returns `204`. |
+| `403` | Your credential is refused, or its creator is not an organization owner or admin. | Use a full-access key created by a current owner or admin. |
+| `404` | The call does not exist or belongs to another organization. | Check the call UUID and key. |
+| `409` | The call is live, queued, scheduled, busy, still saving audio, or still running post-call processing (`POST_CALL_PENDING`). | Wait for that work to end and retry. `POST_CALL_PENDING` clears 10 minutes after the call's last update once recording, waveform, evaluation, and judge work has finished. |
+| `500` | Cleanup did not finish. Some content may already be removed. | Retry the same request with the same options; completed cleanup steps are safe to repeat. |
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)
