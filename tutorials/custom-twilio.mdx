@@ -26,7 +26,7 @@ Pre-requisites:
 
 #### After you rotate your Twilio Auth Token
 
-An `encrypted_key` holds the Auth Token it was created with. When you rotate the token in Twilio, the old `encrypted_key` stops working. Generate a new `encrypted_key` with the new token, as above, then replace the old one in the `encrypted_key` header of every request that sends it.
+An `encrypted_key` holds the Auth Token it was created with. When you rotate the token in Twilio, the old `encrypted_key` stops working. Generate a new `encrypted_key` with the new token, as above, then replace the old one in the `encrypted_key` header of every request that sends it. You can then revoke the old key, as described in Step 3.
 
 ### Step 3: Import your Twilio numbers
 
@@ -66,11 +66,15 @@ curl --request POST \
 
 **Note:**
 
-To disable an`encrypted_key`, use the [Delete Encrypted Key](https://docs.bland.ai/api-v1/post/accounts-delete) endpoint.
+Owners and admins can revoke an `encrypted_key` from the dashboard. Press **Revoke encrypted key** next to the key in the Import Twilio numbers drawer, then type the first 8 characters of the key to confirm. You can also revoke a key with the [Delete Encrypted Key](/api-v1/post/accounts-delete) endpoint.
+
+Revoking the last key for a Twilio account stops calls and texts on that account's imported numbers. The numbers stay in Bland, and you can still remove them.
 
 ### **Step 4: Use your imported number**
 
-For outbound calls, include`encrypted_key`in the header (in addition to the `Authorization` header) of your [send call API requests](/api-v1/post/calls-agent#param-encrypted-key), and set to your imported Twilio number (s) as the `from` number. Send `agent_id` to choose the agent that runs the call.
+For outbound calls, set your imported Twilio number as the `from` number of your [send call API requests](/api-v1/post/calls-agent#param-from). Send `agent_id` to choose the agent that runs the call.
+
+Bland finds the Twilio account that owns the `from` number and places the call through it, so you don't need to send `encrypted_key`. This also works for calls from batches, Norm and dialing pools. To choose the Twilio account yourself, include its `encrypted_key` in the header (in addition to the `Authorization` header).
 
 For example:
 
@@ -78,7 +82,6 @@ For example:
 curl --location 'https://api.bland.ai/v1/calls' \
 --header 'Content-Type: application/json' \
 --header 'Authorization: Bearer [YOUR_BLAND_API_KEY]' \
---header 'encrypted_key: [YOUR_ENCRYPTED_KEY]' \
 --data '{
   "from": "+1234567890",
   "phone_number": "+10987654321",
