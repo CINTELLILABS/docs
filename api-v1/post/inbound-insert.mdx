@@ -33,6 +33,10 @@ description: "Add inbound numbers to Bland from your own Twilio account. See [Cu
 
 ### Response
 
+Imports are all-or-nothing. If any number cannot be verified on your connected Twilio account or is already imported, the request returns an error and saves no numbers. Correct the reported problem before retrying the batch.
+
+Rejected credentials or number ownership return HTTP `403`. A provider outage or timeout returns HTTP `502`; retry the batch after the provider recovers.
+
 <ResponseField name="status" type="string">
   Can be `success` or `error`.
 </ResponseField>
@@ -42,9 +46,7 @@ description: "Add inbound numbers to Bland from your own Twilio account. See [Cu
 </ResponseField>
 
 <ResponseField name="inserted" type="array">
-  An array of phone numbers that were successfully inserted.
-
-  Any phone numbers that failed to be inserted will not be included in this array - for example if they are already in your account or not associated with the sepcified Twilio account.
+  On success, this array contains the imported phone numbers. On an ownership, allocation, or provider error, it is empty because no numbers were saved.
 </ResponseField>
 
 <ResponseExample>
