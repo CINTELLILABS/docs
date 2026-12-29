@@ -1,0 +1,99 @@
+---
+title: "List Failover Events"
+api: "GET https://api.bland.ai/v1/failover/events"
+description: "List when failover was turned on or off, newest first."
+---
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your API key for authentication.
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="limit" type="integer" default="50">
+  How many changes to return, from 1 to 100.
+</ParamField>
+
+<ParamField query="before" type="integer">
+  Return changes older than this ID. Use `next_before` from the previous page.
+</ParamField>
+
+### Response
+
+<ResponseField name="events" type="array">
+  Failover changes, newest first.
+</ResponseField>
+
+<ResponseField name="events[].id" type="integer">
+  The ID of the change.
+</ResponseField>
+
+<ResponseField name="events[].at" type="string">
+  When it happened, as an ISO 8601 timestamp.
+</ResponseField>
+
+<ResponseField name="events[].target" type="string">
+  `"organization"`, or the phone number that changed.
+</ResponseField>
+
+<ResponseField name="events[].change" type="string">
+  `"on"`, `"off"`, or `"held_off"` when Bland support is keeping calls on your agents.
+</ResponseField>
+
+<ResponseField name="events[].source" type="string">
+  Who made the change: `"member"` or `"bland"`.
+</ResponseField>
+
+<ResponseField name="events[].user_id" type="string | null">
+  The member who made the change. `null` when it wasn't a member.
+</ResponseField>
+
+<ResponseField name="events[].reason" type="string | null">
+  The note the member gave. `null` when it wasn't a member.
+</ResponseField>
+
+<ResponseField name="next_before" type="integer | null">
+  Pass this as `before` to get the next page. `null` on the last page.
+</ResponseField>
+
+```json Example Request
+curl -X GET 'https://api.bland.ai/v1/failover/events?limit=2' \
+  -H "Authorization: Bearer <token>"
+```
+
+<ResponseExample>
+```json Response
+{
+  "data": {
+    "events": [
+      {
+        "id": 42,
+        "at": "2026-12-29T22:15:00.000Z",
+        "target": "organization",
+        "change": "off",
+        "source": "member",
+        "user_id": "1a2b3c4d-5e6f-7a8b-9c0d-ef1234567890",
+        "reason": "Turned off"
+      },
+      {
+        "id": 41,
+        "at": "2026-12-29T18:00:00.000Z",
+        "target": "organization",
+        "change": "on",
+        "source": "member",
+        "user_id": "1a2b3c4d-5e6f-7a8b-9c0d-ef1234567890",
+        "reason": "Office team is taking calls today"
+      }
+    ],
+    "next_before": 41
+  },
+  "errors": null
+}
+```
+</ResponseExample>
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)
