@@ -1,0 +1,73 @@
+---
+title: "Update Failover Settings"
+api: "PATCH https://api.bland.ai/v1/failover"
+description: "Set the default fallback number for your organization."
+---
+
+Requires the owner, admin, or operator role. An API key uses the role of the member who created it.
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your API key for authentication.
+</ParamField>
+
+### Body
+
+<ParamField body="default_fallback_number" type="string | null" required>
+  The fallback number for every number that doesn't have its own. Set to `null` to remove it.
+
+  Must be a US or Canada number in E.164 format. It can't be a premium-rate, emergency, or service number, a number on the do-not-call list, or a number hosted on Bland.
+
+  To give one number its own fallback number, set `fallback_number` with [Update Inbound Number](/api-v1/post/inbound-number-update).
+</ParamField>
+
+### Response
+
+Returns the same fields as [Get Failover Status](/api-v1/get/failover), plus:
+
+<ResponseField name="synced" type="boolean">
+  `false` when your settings are saved but still syncing. Bland retries every hour.
+</ResponseField>
+
+```json Example Request
+curl -X PATCH https://api.bland.ai/v1/failover \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "default_fallback_number": "+14155550123"
+  }'
+```
+
+<ResponseExample>
+```json Response
+{
+  "data": {
+    "available": true,
+    "default_fallback_number": "+14155550123",
+    "automatic": false,
+    "state": {
+      "active": false,
+      "source": null,
+      "locked": false
+    },
+    "numbers": {
+      "total": 12,
+      "covered": 10,
+      "unusable": 0,
+      "protected": 0,
+      "unsupported": 2,
+      "active": [],
+      "active_count": 0,
+      "active_by_bland": 0
+    },
+    "synced": true
+  },
+  "errors": null
+}
+```
+</ResponseExample>
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)
