@@ -1,0 +1,106 @@
+---
+title: "Get Failover Status"
+api: "GET https://api.bland.ai/v1/failover"
+description: "Get your fallback settings, whether failover is on, and how many numbers it covers."
+---
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your API key for authentication.
+</ParamField>
+
+### Response
+
+<ResponseField name="available" type="boolean">
+  Whether failover is available in your organization's region. When it's `false`, no other fields are returned.
+</ResponseField>
+
+<ResponseField name="default_fallback_number" type="string | null">
+  The fallback number for every number that doesn't have its own `fallback_number`.
+</ResponseField>
+
+<ResponseField name="automatic" type="boolean">
+  Reserved. It has no effect on calls today.
+</ResponseField>
+
+<ResponseField name="state.active" type="boolean">
+  Whether failover is on for the whole organization.
+</ResponseField>
+
+<ResponseField name="state.source" type="string | null">
+  Who turned it on: `"manual"` for a member of your organization, or `"bland"` for Bland. `null` when failover is off.
+</ResponseField>
+
+<ResponseField name="state.locked" type="boolean">
+  Whether Bland support is keeping your calls on your agents.
+</ResponseField>
+
+<ResponseField name="numbers.total" type="integer">
+  How many phone numbers your organization has.
+</ResponseField>
+
+<ResponseField name="numbers.covered" type="integer">
+  Numbers that have a fallback number and can be forwarded.
+</ResponseField>
+
+<ResponseField name="numbers.unusable" type="integer">
+  Numbers whose own `fallback_number` can't be forwarded to. The default fallback number doesn't apply to them.
+</ResponseField>
+
+<ResponseField name="numbers.unsupported" type="integer">
+  Numbers failover can't forward, because their calls reach Bland over a SIP trunk.
+</ResponseField>
+
+<ResponseField name="numbers.protected" type="integer">
+  Reserved.
+</ResponseField>
+
+<ResponseField name="numbers.active" type="string[]">
+  Numbers you turned failover on for individually. Lists up to 100.
+</ResponseField>
+
+<ResponseField name="numbers.active_count" type="integer">
+  How many numbers have failover turned on individually.
+</ResponseField>
+
+<ResponseField name="numbers.active_by_bland" type="integer">
+  How many of those Bland turned on. Contact support to change them.
+</ResponseField>
+
+```json Example Request
+curl -X GET https://api.bland.ai/v1/failover \
+  -H "Authorization: Bearer <token>"
+```
+
+<ResponseExample>
+```json Response
+{
+  "data": {
+    "available": true,
+    "default_fallback_number": "+14155550123",
+    "automatic": false,
+    "state": {
+      "active": false,
+      "source": null,
+      "locked": false
+    },
+    "numbers": {
+      "total": 12,
+      "covered": 10,
+      "unusable": 0,
+      "protected": 0,
+      "unsupported": 2,
+      "active": [],
+      "active_count": 0,
+      "active_by_bland": 0
+    }
+  },
+  "errors": null
+}
+```
+</ResponseExample>
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)
