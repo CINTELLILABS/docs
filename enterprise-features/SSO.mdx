@@ -32,7 +32,7 @@ Before configuring SSO, ensure you have:
 
 <Steps>
   <Step title="Open SSO Setup Wizard">
-    Navigate to **Settings → SSO** in Bland and click **Add Provider**. The setup wizard will guide you through the process.
+    Navigate to **Settings → SSO** in Bland and click **Create SSO provider**. The setup wizard will guide you through the process.
   </Step>
 
   <Step title="Choose Your Identity Provider">
@@ -56,7 +56,7 @@ Before configuring SSO, ensure you have:
   </Step>
 
   <Step title="Test Connection">
-    Use the **Test** button in Bland to verify the configuration works.
+    Click **Test SSO provider** in Bland to verify the configuration works.
   </Step>
 </Steps>
 
@@ -68,7 +68,7 @@ Bland signs people in through an SSO provider only after you prove that your org
 
 ### Verify a new provider
 
-A new provider shows **Not verified** in the SSO settings. Until you verify it, no one can sign in, link an account, or be provisioned through it, and the **Test** button is unavailable.
+A new provider shows **Not verified** in the SSO settings. Until you verify it, no one can sign in, link an account, or be provisioned through it, and **Test SSO provider** is unavailable.
 
 1. After you add the provider, a dialog titled **Verify company.com** (with your domain) opens. To open it later, go to **Settings → SSO** and click **Verify domain** next to the provider.
 2. Copy the record's **Type**, **Name**, and **Value** into your DNS provider. The record looks like this:
@@ -79,7 +79,7 @@ A new provider shows **Not verified** in the SSO settings. Until you verify it, 
    Value: bland-domain-verification=<token>
    ```
 
-   Some DNS providers add your domain to the name for you. In that case, enter only `_bland-sso`.
+   Some DNS providers add your domain to the name for you. In that case, enter only `_bland-sso`, or `_bland-sso.mail` for an email domain like `mail.company.com`.
 3. Check the settings listed under the record. Adding the record approves them, so confirm they come from your identity provider: the sign-in URL, the certificate fingerprints or keys URL, and the email attribute sign-in uses.
 4. Click **Check DNS**. New records can take a few hours to appear. You can close the dialog and come back later.
 
@@ -87,15 +87,17 @@ When Bland finds the record, the provider shows **Verified** and SSO sign-in is 
 
 <Note>
 Each record lasts 7 days and approves only the settings it was issued for. If the record expires, or the provider changes after the record was issued, click **Get DNS record** and replace the old record in your DNS settings.
+
+To create, edit, or delete a provider, you must have signed in to the dashboard within the last 15 minutes. You can check a DNS record at any time while you're signed in.
 </Note>
 
 ### Change a verified provider
 
-Changes that affect who the provider can sign in need their own DNS record. These are changes to the email domain, issuer, certificate, IdP metadata, entry point, OIDC endpoints, client ID, audience, NameID format, or email attribute mapping.
+Changes that affect who the provider can sign in need their own DNS record. These are changes to the email domain, issuer, certificate, entry point, OIDC endpoints, client ID, audience, NameID format, or email attribute mapping.
 
-When you save one of these changes, the provider shows **Change pending** and the dialog lists what is waiting to change. Your current settings keep signing people in until Bland finds the new record, so rotating a certificate locks no one out. To finish, add the record and click **Check DNS**. To open the dialog later, click **Finish change**. To cancel the change, click **Discard change**.
+When you save one of these changes, the provider shows **Change pending** and the dialog lists what is waiting to change. Your current settings keep signing people in until Bland finds the new record. To finish, add the record and click **Check DNS**. To open the dialog later, click **Finish change**. To cancel the change, click **Discard change**. For the order to follow when you rotate a certificate, see the [certificate expiration FAQ](#frequently-asked-questions).
 
-Other changes apply as soon as you save. These include name, image, and group mappings, the client secret, scopes, and PKCE.
+Other changes apply as soon as you save. These include name, image, and group mappings, the client secret, scopes, and PKCE. If you save them together with a change that needs a record, they wait for it too.
 
 Providers verified before Bland required a DNS record keep working with no action.
 
@@ -173,8 +175,8 @@ If you delete and recreate a provider, SSO sign-in for its domain stops until yo
   </Accordion>
   
   <Accordion title="Step 5: Configure in Bland">
-    1. Go to **Settings** → **SSO** → **Add Provider**
-    2. Select **OIDC (OpenID Connect)** as Provider Type
+    1. Go to **Settings** → **SSO** → **Create SSO provider**
+    2. Select **Okta**, then choose **OIDC**
     3. Enter:
        - **Provider ID**: Your chosen ID (e.g., `company-okta`) or leave blank to auto-generate
        - **Email Domain**: `company.com`
@@ -183,9 +185,9 @@ If you delete and recreate a provider, SSO sign-in for its domain stops until yo
        - **Client Secret**: From Okta
     4. Optional: Configure scopes (defaults to `openid email profile`)
     5. Optional: Enable PKCE for enhanced security (recommended)
-    6. Click **Add Provider**
+    6. Click **Create SSO provider**
 
-    <Note>Bland will automatically discover OIDC endpoints from the issuer URL. If auto-discovery fails, you can manually specify endpoints in the Optional Endpoints section.</Note>
+    <Note>Bland will automatically discover OIDC endpoints from the issuer URL. If auto-discovery fails, you can manually specify endpoints under **Advanced OIDC options**.</Note>
   </Accordion>
 </AccordionGroup>
 
@@ -242,8 +244,8 @@ If you delete and recreate a provider, SSO sign-in for its domain stops until yo
   </Accordion>
   
   <Accordion title="Step 5: Configure in Bland">
-    1. Go to **Settings** → **SSO** → **Add Provider**
-    2. Select **SAML 2.0** as Provider Type
+    1. Go to **Settings** → **SSO** → **Create SSO provider**
+    2. Select **Okta**, then choose **SAML 2.0**
     3. Enter basic configuration:
        - **Provider ID**: Your chosen ID (e.g., `company-okta-saml`) or leave blank to auto-generate
        - **Email Domain**: `company.com`
@@ -257,8 +259,8 @@ If you delete and recreate a provider, SSO sign-in for its domain stops until yo
        **Option 2: Manual Configuration**
        - **Entry Point**: Identity Provider Single Sign-On URL from Okta
        - **X.509 Certificate**: Paste the entire certificate including BEGIN/END lines
-    5. Click **Add Provider**
-    6. Download SP metadata using the "Metadata" button and upload to Okta if needed
+    5. Click **Create SSO provider**
+    6. Download SP metadata with the **Download metadata** button and upload to Okta if needed
   </Accordion>
 </AccordionGroup>
 
@@ -312,8 +314,8 @@ If you delete and recreate a provider, SSO sign-in for its domain stops until yo
   </Accordion>
   
   <Accordion title="Step 5: Configure in Bland">
-    1. In Bland, go to **Settings** → **SSO** → **Add Provider**
-    2. Select **OIDC (OpenID Connect)**
+    1. In Bland, go to **Settings** → **SSO** → **Create SSO provider**
+    2. Select **Microsoft Azure AD**, then choose **OIDC**
     3. Enter:
        - **Provider ID**: Your chosen ID (e.g., `company-azure`) or leave blank to auto-generate
        - **Email Domain**: `company.com`
@@ -322,7 +324,7 @@ If you delete and recreate a provider, SSO sign-in for its domain stops until yo
        - **Client ID**: Application (client) ID from Azure
        - **Client Secret**: Secret value from Azure
     4. Optional: Configure scopes (defaults to `openid email profile`)
-    5. Click **Add Provider**
+    5. Click **Create SSO provider**
 
     <Note>Azure AD endpoints will be automatically discovered. The issuer URL must include `/v2.0` for the v2.0 endpoint.</Note>
   </Accordion>
@@ -367,8 +369,8 @@ If you delete and recreate a provider, SSO sign-in for its domain stops until yo
   </Accordion>
   
   <Accordion title="Step 5: Configure in Bland">
-    1. Go to **Settings** → **SSO** → **Add Provider**
-    2. Select **SAML 2.0** as Provider Type
+    1. Go to **Settings** → **SSO** → **Create SSO provider**
+    2. Select **Microsoft Azure AD**, then choose **SAML 2.0**
     3. Enter basic configuration:
        - **Provider ID**: Your chosen ID (e.g., `company-azure-saml`) or leave blank to auto-generate
        - **Email Domain**: `company.com`
@@ -382,8 +384,8 @@ If you delete and recreate a provider, SSO sign-in for its domain stops until yo
        **Option 2: Metadata Import**
        - Download Federation Metadata XML from Azure
        - Paste the entire XML in the IdP Metadata XML field
-    5. Click **Add Provider**
-    6. Download SP metadata using the "Metadata" button if needed by Azure
+    5. Click **Create SSO provider**
+    6. Download SP metadata with the **Download metadata** button if needed by Azure
   </Accordion>
 </AccordionGroup>
 
@@ -433,14 +435,14 @@ OIDC is the recommended approach for Google Workspace. It's simpler to configure
   </Accordion>
 
   <Accordion title="Step 2: Configure in Bland">
-    1. Go to **Settings** > **SSO** > **Add Provider**
+    1. Go to **Settings** > **SSO** > **Create SSO provider**
     2. Select **Google Workspace** (the wizard will use OIDC automatically)
     3. Enter:
        - **Email Domain**: `company.com`
        - **Client ID**: From Google Cloud Console
        - **Client Secret**: From Google Cloud Console
        - Issuer is pre-filled as `https://accounts.google.com`
-    4. Click **Create**
+    4. Click **Create SSO provider**
     5. If you auto-generated the Provider ID, copy it and update the redirect URI in Google Cloud Console
 
     <Note>OIDC endpoints are automatically discovered from Google's well-known configuration. No manual endpoint setup is needed.</Note>
@@ -510,15 +512,15 @@ Google Workspace also supports SAML 2.0 via the Admin Console. Use this if your 
   </Step>
 
   <Step title="Configure in Bland">
-    1. Go to **Settings** > **SSO** > **Add Provider**
-    2. Select **Other (SAML)** as Provider Type
+    1. Go to **Settings** > **SSO** > **Create SSO provider**
+    2. Select **Other (SAML)**
     3. Enter:
        - **Email Domain**: `company.com`
        - **Issuer URL**: Entity ID from Google
     4. Provide your SAML configuration:
        - **Option 1: Metadata Import** — Paste the metadata XML from Google
        - **Option 2: Manual** — Enter the SSO URL and Certificate
-    5. Click **Create**
+    5. Click **Create SSO provider**
     6. Enable the app for desired organizational units in Google Admin Console
   </Step>
 </Steps>
@@ -625,14 +627,16 @@ Supports both protocols:
 ### Common Issues
 
 <AccordionGroup>
-  <Accordion title="Verify your domain before testing SSO">
-    **Cause**: The provider's email domain is not verified yet
+  <Accordion title="DNS record not found, or the provider stays Not verified">
+    **Cause**: The TXT record hasn't appeared yet, has the wrong name or value, or has expired
 
     **Solution**:
-    - Go to **Settings → SSO**, click **Verify domain**, and add the DNS TXT record Bland shows
-    - Click **Check DNS**. New records can take a few hours to appear
-    - If the record expired or the provider changed, click **Get DNS record** and replace the old record
-    - See [Verify your email domain](#verify-your-email-domain)
+    - **Recently added**: New records can take a few hours to appear. Wait, then click **Check DNS** again
+    - **Wrong name**: The record must be at `_bland-sso.company.com`, not at `company.com`
+    - **Domain added twice**: Some DNS providers add your domain to the name, which creates `_bland-sso.company.com.company.com`. Enter only `_bland-sso` instead
+    - **Different value**: Copy the whole value again, including `bland-domain-verification=`
+    - **Expired or replaced record**: Click **Get DNS record** and replace the old record in your DNS settings
+    - To see what your DNS returns, run `dig +short TXT _bland-sso.company.com`
   </Accordion>
 
   <Accordion title="Authentication fails with redirect/callback error">
@@ -687,13 +691,13 @@ Supports both protocols:
     - For OIDC: Ensure the `groups` scope is requested
     - For Okta: Ensure groups are assigned to the application, not just users
     - Use browser DevTools or SAML tracer to inspect the actual groups being sent
-    - Users without matching groups default to the `viewer` role
+    - New members without a matching group get your organization's default member role, which is `viewer` unless you change it
   </Accordion>
 </AccordionGroup>
 
 ### Testing Your Configuration
 
-1. **Use Test Button**: In Bland SSO settings, click Test next to your provider
+1. **Test the provider**: In Bland SSO settings, click **Test SSO provider** next to your provider
 2. **Check Browser Console**: Open Developer Tools (F12) → Network tab for detailed errors
 3. **Verify in IdP**: Check IdP audit logs for authentication attempts
 4. **Test with Different User**: Try a non-admin account to verify permissions
@@ -725,7 +729,7 @@ Supports both protocols:
   <li className="task-list-item"><input type="checkbox" id="sso-debug-certificates" disabled /> <label htmlFor="sso-debug-certificates">Certificates valid and not expired (SAML)</label></li>
   <li className="task-list-item"><input type="checkbox" id="sso-debug-client-secrets" disabled /> <label htmlFor="sso-debug-client-secrets">Client secrets valid and not expired (OIDC)</label></li>
   <li className="task-list-item"><input type="checkbox" id="sso-debug-attributes" disabled /> <label htmlFor="sso-debug-attributes">Attributes properly mapped</label></li>
-  <li className="task-list-item"><input type="checkbox" id="sso-debug-test-button" disabled /> <label htmlFor="sso-debug-test-button">Test button works successfully</label></li>
+  <li className="task-list-item"><input type="checkbox" id="sso-debug-test-button" disabled /> <label htmlFor="sso-debug-test-button">Test SSO provider works successfully</label></li>
 </ul>
 
 ---
@@ -822,7 +826,7 @@ Groups are mapped based on their names. The following patterns are recognized:
 - Groups containing: `viewer`, `read-only`, `readonly`
 - Example: `Read-Only-Users`, `Audit-Viewers`
 
-**Default:** Users without matching groups receive the `viewer` role.
+**Default:** New members without a matching group get your organization's default member role, which is `viewer` unless you change it. Existing members keep their current role.
 
 ### IdP-Specific Configuration
 
@@ -931,7 +935,7 @@ Contact support@bland.ai for custom role mapping configuration.
 3. **Test Different Scenarios:**
    - User with single group membership
    - User with multiple groups (highest privilege wins)
-   - User with no groups (defaults to operator)
+   - User with no groups (a new member gets the default member role)
    - Group name changes in IdP
 
 ### Troubleshooting Group Inheritance
@@ -967,10 +971,10 @@ Contact support@bland.ai for custom role mapping configuration.
 ## Important Notes
 
 <Note>
-- When **Require SSO for people with your company email** is on and the provider's domain is verified, members whose email is at the provider's domain must sign in with SSO or a connected Google login instead of a phone code
-- SSO users are automatically added to your organization with the `viewer` role by default (role can be upgraded via group mapping)
+- When **Require SSO for people with your company email** is on and the provider's domain is verified, members whose email is at the provider's domain must sign in with SSO, or a Google login that's already connected to their account, instead of a phone code
+- SSO users are automatically added to your organization with its default member role, which is `viewer` unless you change it (group mapping can set a different role)
 - Each email domain can only be configured for one organization
-- A provider you verify with a DNS record signs in only users whose email address is at its domain
+- A provider you verify with a DNS record signs in only users whose email address is at its domain or a subdomain of it
 - Existing users are automatically converted to SSO on first SSO login
 </Note>
 
@@ -994,7 +998,7 @@ Contact support@bland.ai for custom role mapping configuration.
   </Accordion>
 
   <Accordion title="What's the easiest way to set up SSO with Google Workspace?">
-    Use **OIDC** (OpenID Connect). Create an OAuth 2.0 client in [Google Cloud Console](https://console.cloud.google.com/apis/credentials), copy the Client ID and Secret into Bland's setup wizard, and you're done. The issuer URL (`https://accounts.google.com`) is pre-filled automatically. Google Workspace SAML is also supported if required by your organization's security policy.
+    Use **OIDC** (OpenID Connect). Create an OAuth 2.0 client in [Google Cloud Console](https://console.cloud.google.com/apis/credentials), copy the Client ID and Secret into Bland's setup wizard, and [verify your domain](#verify-your-email-domain) with a DNS record. The issuer URL (`https://accounts.google.com`) is pre-filled automatically. Google Workspace SAML is also supported if required by your organization's security policy.
   </Accordion>
   
   <Accordion title="Can I have multiple SSO providers?">
@@ -1003,7 +1007,7 @@ Contact support@bland.ai for custom role mapping configuration.
     - Different protocols (OIDC and SAML)
     - Different identity providers
     
-    Each domain can only be assigned to one provider.
+    Your organization can have more than one provider for the same domain, for example while you migrate. People sign in through the verified provider whose Provider ID comes first alphabetically. A domain that one organization has verified can't be used by another.
   </Accordion>
   
   <Accordion title="What happens to existing users?">
@@ -1018,11 +1022,12 @@ Contact support@bland.ai for custom role mapping configuration.
   </Accordion>
   
   <Accordion title="How do I migrate from OIDC to SAML or vice versa?">
-    1. Create new provider with same domain
-    2. Verify the domain for the new provider
-    3. Test with select users
-    4. Delete old provider
-    5. Users will seamlessly use new protocol
+    You can set up the new provider while the old one keeps signing people in.
+
+    1. Create a new provider with the same domain and a different Provider ID. Choose an ID that comes after the old one alphabetically, so people keep using the old provider until you delete it. If the old provider has **Require SSO for people with your company email** turned on, turn it on for the new one too
+    2. [Verify the domain](#verify-your-email-domain) for the new provider with its own DNS record
+    3. Click **Test SSO provider** next to the new provider
+    4. Delete the old provider. People then sign in through the new one
   </Accordion>
   
   <Accordion title="What if my domain is already registered?">
@@ -1036,24 +1041,27 @@ Contact support@bland.ai for custom role mapping configuration.
   <Accordion title="Can I require SSO for people with my company email?">
     Yes. Turn on **Require SSO for people with your company email** in the review step of the setup wizard when you create the provider. You can also turn it on later in the provider's settings.
 
-    Once the provider's domain is [verified](#verify-your-email-domain), members of your organization whose email is at one of the provider's domains can't sign in with a phone code. They sign in with SSO or a connected Google login instead. The whole domain must match. A subdomain counts only if the provider lists it.
+    Once the provider's domain is [verified](#verify-your-email-domain), members of your organization whose email is at the provider's domain can't sign in with a phone code. They sign in with SSO, or a Google login that's already connected to their account, instead. The domain must match exactly, so a provider for `company.com` doesn't cover `mail.company.com`.
 
     - Members with other email addresses, such as partners and contractors, keep phone login unless they have signed in through this provider's SSO.
+    - The rule applies to a covered member's whole account, including other organizations they belong to.
     - Covered members can't change their account email or remove their SSO link.
     - Sessions that are already open keep running until they expire.
 
     <Note>
-    If you turned this setting on while creating a provider before December 30, 2026, Bland didn't save it. Turn it on again in the provider's settings.
+    To check this setting on an existing provider, click **Edit SSO provider** and go to the review step. If you change it, click **Save changes**.
     </Note>
   </Accordion>
   
   <Accordion title="How do I handle certificate expiration?">
     For SAML:
     1. Get new certificate from IdP
-    2. Update in Bland before old expires
-    3. Add the DNS record Bland shows and click **Check DNS**. Your current certificate keeps working until Bland finds the record
-    4. Test with Test button
-    5. No downtime if done before expiration
+    2. A few days before the old one expires, click **Edit SSO provider**, paste the new certificate into **X.509 certificate**, and click **Save changes**
+    3. Add the DNS record Bland shows, but don't click **Check DNS** yet. Bland keeps using the old certificate
+    4. When you're ready to switch, make the new certificate active in your IdP and click **Check DNS**. Once Bland finds the record, it accepts only the new certificate
+    5. Click **Test SSO provider**
+
+    Finish within 7 days, before the DNS record expires.
   </Accordion>
   
   <Accordion title="What data is shared between IdP and Bland?">
