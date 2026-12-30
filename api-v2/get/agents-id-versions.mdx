@@ -6,7 +6,9 @@ description: "List an agent's saved versions, newest first."
 
 ### Overview
 
-Returns version metadata for the agent's dev timeline, or for one branch's own saves when `branch` is set, ordered by `created_at` descending. Snapshots are omitted because they can be large; read one with [Get Latest Agent Version](/api-v2/get/agents-id-versions-latest) or, for a published version, [Get Agent Version](/api-v2/get/agents-id-versions-semver).
+Returns version metadata for the agent's dev timeline, or for one branch's own saves when `branch` is set, ordered by `created_at` descending. Snapshots are omitted because they can be large; read any listed version's snapshot by its `id` with [Get Agent Version Snapshot](/api-v2/get/agents-id-versions-id-snapshot).
+
+Results are paginated. While `hasMore` is `true`, pass `nextCursor` as `cursor` with the same `branch` to fetch the next page.
 
 ### Headers
 
@@ -42,6 +44,12 @@ Returns version metadata for the agent's dev timeline, or for one branch's own s
     <ResponseField name="agent_id" type="string">
       The agent this version belongs to.
     </ResponseField>
+    <ResponseField name="branch_id" type="string | null">
+      The branch the version was saved onto, or `null` on the dev timeline.
+    </ResponseField>
+    <ResponseField name="revision" type="integer">
+      Incremented each time an autosave rewrites this row in place.
+    </ResponseField>
     <ResponseField name="name" type="string | null">
       The version's display name, or `null` if none was given.
     </ResponseField>
@@ -60,6 +68,14 @@ Returns version metadata for the agent's dev timeline, or for one branch's own s
   </Expandable>
 </ResponseField>
 
+<ResponseField name="hasMore" type="boolean">
+  `true` when older versions remain after this page.
+</ResponseField>
+
+<ResponseField name="nextCursor" type="string | null">
+  Pass this as `cursor` to fetch the next page. `null` when `hasMore` is `false`.
+</ResponseField>
+
 <ResponseField name="errors" type="null | array">
   `null` on success, or a list of error objects if the request failed.
 </ResponseField>
@@ -71,6 +87,8 @@ Returns version metadata for the agent's dev timeline, or for one branch's own s
     {
       "id": "93fcf9e7-a820-4355-a36b-266f0c0ad2f4",
       "agent_id": "475fd530-91f5-4fcf-8743-ab55966a7f86",
+      "branch_id": null,
+      "revision": 4,
       "name": null,
       "created_via": "autosave",
       "created_by": "cefd689f-49e5-4ce7-ac04-393976a57961",
@@ -80,6 +98,8 @@ Returns version metadata for the agent's dev timeline, or for one branch's own s
     {
       "id": "b33360ee-7e59-46bb-a68a-d79102d1c9a0",
       "agent_id": "475fd530-91f5-4fcf-8743-ab55966a7f86",
+      "branch_id": null,
+      "revision": 0,
       "name": "Adds booking flow",
       "created_via": "manual",
       "created_by": "cefd689f-49e5-4ce7-ac04-393976a57961",
@@ -87,7 +107,9 @@ Returns version metadata for the agent's dev timeline, or for one branch's own s
       "semver": "1.2.0"
     }
   ],
-  "errors": null
+  "errors": null,
+  "hasMore": true,
+  "nextCursor": "b33360ee-7e59-46bb-a68a-d79102d1c9a0"
 }
 ```
 
