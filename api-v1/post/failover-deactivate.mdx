@@ -1,0 +1,95 @@
+---
+title: "Turn Off Failover"
+api: "POST https://api.bland.ai/v1/failover/deactivate"
+description: "Send inbound calls to your agents again."
+---
+
+New calls go to your agents again within about 10 seconds. Calls already forwarded stay connected.
+
+Turning failover off for your organization doesn't change numbers you turned it on for individually. Turn those off by listing them in `numbers`. [Get Failover Status](/api-v1/get/failover) returns them in `numbers.active`.
+
+Requires the owner, admin, or operator role. An API key uses the role of the member who created it.
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your API key for authentication.
+</ParamField>
+
+### Body
+
+<ParamField body="confirm" type="boolean" required>
+  Must be `true`.
+</ParamField>
+
+<ParamField body="numbers" type="string[]">
+  The numbers to turn failover off for, in E.164 format. From 1 to 100. Leave it out to turn failover off for your whole organization. While failover is on for the whole organization, a number you list here is still forwarded.
+</ParamField>
+
+<ParamField body="reason" type="string">
+  A note for your [failover history](/api-v1/get/failover-events). Up to 200 characters.
+</ParamField>
+
+### Response
+
+Returns the same fields as [Get Failover Status](/api-v1/get/failover), plus:
+
+<ResponseField name="requested" type="integer">
+  How many changes you asked for: `1` for the whole organization, or one for each number.
+</ResponseField>
+
+<ResponseField name="changed" type="integer">
+  How many of them changed something. A number that was already set counts as `0`.
+</ResponseField>
+
+<ResponseField name="failed" type="array">
+  Numbers that couldn't be changed, each with a `number` and a `message`.
+</ResponseField>
+
+<ResponseField name="status_unavailable" type="boolean">
+  Returned as `true`, in place of the status fields, when the change was made but the status couldn't be read. Call [Get Failover Status](/api-v1/get/failover) to read it.
+</ResponseField>
+
+```json Example Request
+curl -X POST https://api.bland.ai/v1/failover/deactivate \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "confirm": true
+  }'
+```
+
+<ResponseExample>
+```json Response
+{
+  "data": {
+    "available": true,
+    "default_fallback_number": "+14155550123",
+    "automatic": false,
+    "state": {
+      "active": false,
+      "source": null,
+      "locked": false
+    },
+    "numbers": {
+      "total": 12,
+      "covered": 10,
+      "unusable": 0,
+      "protected": 0,
+      "unsupported": 2,
+      "active": [],
+      "active_count": 0,
+      "active_by_bland": 0
+    },
+    "changed": 1,
+    "requested": 1,
+    "failed": []
+  },
+  "errors": null
+}
+```
+</ResponseExample>
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)
