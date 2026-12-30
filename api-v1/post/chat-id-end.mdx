@@ -1,0 +1,49 @@
+---
+title: "End API Chat"
+api: "POST https://api.bland.ai/v1/chat/{id}/end"
+description: "End an API chat and return its transcript and final node."
+---
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your API key.
+</ParamField>
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The conversation UUID returned by [Open API Chat](/api-v1/post/chat).
+</ParamField>
+
+### Body
+
+<ParamField body="reason" type="string">
+  Your reason for ending the conversation.
+</ParamField>
+
+### Response
+
+<ResponseField name="data.current_node_id" type="string | null">
+  The last execution node ID, or null when no node was reached.
+</ResponseField>
+
+<ResponseField name="data.current_node_name" type="string | null">
+  The node name from the conversation's stored graph version, or null when unavailable.
+</ResponseField>
+
+<ResponseField name="data.already_ended" type="boolean">
+  True if the conversation was already closed. Repeating an end request does not start duplicate ending work.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  The [conversation fields](/api-v1/post/chat#response), including `status`, `ended`, the resolved `agent_version` UUID, and the transcript in `messages`. Ending starts post-conversation analysis asynchronously; `summary` and `disposition` can remain null until it completes.
+</ResponseField>
+
+<ResponseField name="errors" type="array | null">
+  Null on success. An inaccessible conversation returns `404 CHAT_NOT_FOUND`.
+</ResponseField>
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)

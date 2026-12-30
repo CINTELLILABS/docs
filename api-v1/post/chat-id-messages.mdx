@@ -1,0 +1,65 @@
+---
+title: "Send API Chat Message"
+api: "POST https://api.bland.ai/v1/chat/{id}/messages"
+description: "Send an end-user message and read the agent replies and current node."
+---
+
+First [open an API chat](/api-v1/post/chat). A version-pinned conversation keeps the compiled version selected at open. This endpoint does not accept a new version selector.
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your API key.
+</ParamField>
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The conversation UUID returned by Open API Chat.
+</ParamField>
+
+### Body
+
+<ParamField body="message" type="string">
+  The end user's message, up to 8000 characters. Omit it or send an empty string to ask the agent to speak first. An empty message during human handoff returns `409 HUMAN_HANDOFF_ACTIVE`.
+</ParamField>
+
+<ParamField body="idempotency_key" type="string">
+  Reuse this key when retrying the same turn to avoid starting a second workflow.
+</ParamField>
+
+### Response
+
+<ResponseField name="data.current_node_id" type="string | null">
+  The current node after the turn, read from the updated conversation. Use this stable ID for node-specific buttons or end-of-chat handling. Null means no node has been reached.
+</ResponseField>
+
+<ResponseField name="data.current_node_name" type="string | null">
+  The current node's display name from the stored graph version, or null when unavailable.
+</ResponseField>
+
+<ResponseField name="data.messages" type="object[]">
+  Replies written after this turn's end-user message. Each message has `id`, `role` (`"agent"` or `"human"`), `text`, and `created_at`.
+
+  The request waits up to 90 seconds for the turn. An empty array can mean that the turn is still running, that a rapid message was absorbed into another reply, or that the conversation ended or entered handoff. Check `status` and `ended`; use your webhook or [Get API Chat](/api-v1/get/chat-id) for later messages.
+</ResponseField>
+
+<ResponseField name="data.status" type="string">
+  `"active"`, `"human_handoff"`, `"timeout"`, or `"ended"`. `ended` is true for timeout or ended conversations. Sending to an ended conversation returns `409 CHAT_ENDED` with its current conversation data.
+</ResponseField>
+
+<ResponseField name="data.error" type="string">
+  Present when the turn workflow failed. The response still includes persisted messages and conversation state.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Also includes the conversation fields described by [Open API Chat](/api-v1/post/chat#response), including the resolved `agent_version` UUID, `variables`, and `metadata`.
+</ResponseField>
+
+<ResponseField name="errors" type="array | null">
+  Null on success, or a list of error objects. An inaccessible conversation returns `404 CHAT_NOT_FOUND`.
+</ResponseField>
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)
