@@ -129,7 +129,7 @@ Both tools take a `shared_payment_token` (`spt_...`) that the owner approves in 
 | Tool | Access | Sign-in | Description |
 | --- | --- | --- | --- |
 | `search_bland_docs` | Read | `mcp:read` | Search docs.bland.ai and return matching pages with title, URL, and description. |
-| `get_bland_doc` | Read | `mcp:read` | Fetch the full markdown of one docs page (for example `api-v1/post/calls`). |
+| `get_bland_doc` | Read | `mcp:read` | Read the markdown of one docs page (for example `api-v1/post/calls`) in chunks of up to 16,000 characters. To get the next chunk, pass the response's `next_cursor` as `cursor` with the same `path`, until `next_cursor` is `null`. If the page changes between reads, the cursor is rejected; restart without a cursor. |
 | `search_bland` | Read | None | Search the Bland knowledge base for guides, code examples, and API references. |
 | `query_docs_filesystem_bland` | Read | None | Read-only shell-like queries over a virtual filesystem of the docs pages. |
 | `submit_feedback` | Write | None | Report a documentation problem to the docs team. |
@@ -147,7 +147,7 @@ Over an API key connection, the passthrough pair reaches the entire [Bland REST 
 
 | Tool | Access | Sign-in | Description |
 | --- | --- | --- | --- |
-| `get_bland_mcp_setup` | Read | None | Return connection guidance for the Bland MCP server. |
+| `get_bland_mcp_setup` | Read | None | Return the connected organization, how the connection authenticated, its granted scopes, and which tools it can't use and why. Pass an optional `operation` (a tool name) and its `operation_arguments` to check whether the connection's scopes and your role allow that tool, without running it. The answer is allowed, denied, or unknown when access can only be confirmed when the tool runs. A passing check doesn't guarantee access to a specific resource. |
 
 ### Pathways (Legacy)
 
@@ -158,6 +158,7 @@ These tools work with legacy [Conversational Pathways](/tutorials/pathways). For
 | `validate_pathway` | Read | `mcp:read` | The authoritative Bland pathway compiler. Pass the raw graph you're about to commit and get structural and runtime-contract errors before saving. Pass `baseline` to see only what your edit introduced. |
 | `get_pathway_schema` | Read | `mcp:read` | The authoritative allowed shape and enums for a structured pathway surface, node, or edge. |
 | `get_pathway_context` | Read | `mcp:read` | Deep per-node and per-edge execution semantics, the same summaries Bland's server-side pathway agent uses. |
+| [`get_pathway_call_events`](/api-v1/get/pathway_calls) | Read | `mcp:read` | Read a call's pathway event timeline, the events Call Logs shows: node transitions, loop condition checks, variable extraction, tool and webhook calls, interrupts, and button presses. Pass a call ID or chat session ID as `call_id`. Use it to debug why a call routed the way it did. `get_call_log` has the transcript and summary. |
 
 ## API Reference tools
 
