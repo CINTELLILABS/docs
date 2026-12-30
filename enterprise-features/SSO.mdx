@@ -5,12 +5,12 @@ description: "Configure Single Sign-On using OIDC or SAML 2.0 with your identity
 
 ## Introduction
 
-Bland supports both OIDC (OpenID Connect) and SAML 2.0 based Single Sign-On (SSO) for enterprise workspaces. This enables your users to authenticate with their existing identity provider (IdP) — such as Okta, Azure Active Directory, Google Workspace, Auth0, or any SAML 2.0 compatible provider — instead of managing separate Bland credentials.
+Bland supports both OIDC (OpenID Connect) and SAML 2.0 based Single Sign-On (SSO) for enterprise workspaces. This enables your users to authenticate with their existing identity provider (IdP), such as Okta, Microsoft Entra ID (formerly Azure AD), Google Workspace, Auth0, or any SAML 2.0 compatible provider, instead of managing separate Bland credentials.
 
 Once connected, users from your domain can log in with **Sign in with SSO**, and new users will be provisioned automatically into your workspace.
 
 <Info>
-**New:** Bland now supports both OIDC and SAML protocols. Choose OIDC for simpler setup and modern authentication, or SAML for enterprise compliance and legacy system compatibility.
+Choose OIDC for simpler setup, or SAML if your security policy requires it. If you want Bland to set roles from your IdP's groups, check [which setups support it](#role-mapping-&-group-inheritance) before you choose.
 </Info>
 
 ---
@@ -19,9 +19,10 @@ Once connected, users from your domain can log in with **Sign in with SSO**, and
 
 Before configuring SSO, ensure you have:
 
-- Admin access to your Bland organization
+- An enterprise Bland organization, where you're an owner or admin
 - Admin access to your identity provider (IdP)
-- Your organization's verified email domain (e.g., `company.com`)
+- The email domain your users sign in with (e.g., `company.com`)
+- Access to your domain's DNS settings, so you can add a TXT record that proves you own the domain
 - For SAML: Understanding of X.509 certificates and metadata
 - For OIDC: Ability to create OAuth 2.0 applications
 
@@ -31,29 +32,83 @@ Before configuring SSO, ensure you have:
 
 <Steps>
   <Step title="Open SSO Setup Wizard">
-    Navigate to **Settings → SSO** in Bland and click **Add Provider**. The setup wizard will guide you through the process.
+    Go to the **SSO** section of your [organization settings](https://app.bland.ai/settings/organization) and click **Create SSO provider**. The setup wizard will guide you through the process.
   </Step>
 
   <Step title="Choose Your Identity Provider">
-    Select your IdP (Google Workspace, Okta, Azure AD, or other). The wizard will recommend the best protocol:
+    Select your IdP:
 
-    **OIDC** - Recommended for: Google Workspace, Okta, Azure AD, Auth0, and most modern IdPs
+    - **Google Workspace**: Uses OIDC
+    - **Okta** or **Microsoft Azure AD** (Microsoft Entra ID): Choose **OIDC** or **SAML 2.0**
+    - **Other (OIDC)**: Any other OIDC provider, such as Auth0
+    - **Other (SAML)**: Any other SAML 2.0 provider, including Google Workspace SAML and ADFS
 
-    **SAML** - Use when: Required by security policy, Microsoft ADFS, or when your IdP only supports SAML
+    **OIDC** is simpler to set up. Use **SAML** when your security policy requires it, or when you need [role mapping](#role-mapping-&-group-inheritance) with Microsoft Entra ID, Google Workspace, or ADFS.
   </Step>
 
   <Step title="Configure Your IdP">
-    The wizard shows the callback URLs you need to configure in your identity provider. Copy them and create an application in your IdP.
+    The wizard shows the callback URLs you need to configure in your identity provider. They contain your Provider ID, so enter the **Email domain** and **Provider ID** first. Then copy the URLs and create an application in your IdP.
+
+    The URLs on this page start with `https://api.bland.ai`. If you sign in to Bland at a regional address, such as `v2.eu.app.bland.ai`, yours start with a different host. Always copy the URLs the wizard shows.
   </Step>
 
   <Step title="Enter Credentials">
-    Paste the Client ID, Client Secret (OIDC) or certificate/metadata (SAML) from your IdP into the wizard.
+    Paste the Client ID and Client Secret (OIDC) or certificate/metadata (SAML) from your IdP into the wizard. Check the review step, then click **Create SSO provider**.
+  </Step>
+
+  <Step title="Verify Your Domain">
+    Add the DNS TXT record Bland shows you, then click **Check DNS**. No one can sign in through the provider until Bland finds the record. See [Verify your email domain](#verify-your-email-domain).
   </Step>
 
   <Step title="Test Connection">
-    Use the **Test** button in Bland to verify the configuration works.
+    Click **Test SSO provider** in Bland to verify the configuration works. The test signs your browser in as the account your IdP returns, so run it in a private window to stay signed in as yourself.
   </Step>
 </Steps>
+
+---
+
+## Verify your email domain
+
+Bland signs people in through an SSO provider only after you prove that your organization owns the provider's email domain. You prove it by adding a DNS TXT record to the domain.
+
+### Verify a new provider
+
+A new provider shows **Not verified** in the SSO settings. Until you verify it, no one can sign in, link an account, or be provisioned through it, and **Test SSO provider** is unavailable.
+
+1. After you add the provider, a dialog titled **Verify company.com** (with your domain) opens. To open it later, go to **Settings → SSO** and click **Verify domain** next to the provider.
+2. Copy the record's **Type**, **Name**, and **Value** into your DNS provider. The record looks like this:
+
+   ```text
+   Type:  TXT
+   Name:  _bland-sso.company.com
+   Value: bland-domain-verification=<token>
+   ```
+
+   Some DNS providers add your domain to the name for you. In that case, enter only `_bland-sso`, or `_bland-sso.mail` for an email domain like `mail.company.com`.
+3. Check the settings listed under the record. Adding the record approves them, so confirm they come from your identity provider: the sign-in URL, the certificate fingerprints or keys URL, and the email attribute sign-in uses.
+4. Click **Check DNS**. New records can take a few hours to appear. You can close the dialog and come back later.
+
+When Bland finds the record, the provider shows **Verified** and SSO sign-in is on. You can then remove the TXT record. Bland uses each record once, so a record left in DNS proves nothing later.
+
+<Note>
+Each record lasts 7 days and approves only the settings it was issued for. If the record expires, or the provider changes after the record was issued, click **Get DNS record** and replace the old record in your DNS settings.
+
+To create, edit, or delete a provider, you must have signed in to the dashboard within the last 15 minutes. You can check a DNS record at any time while you're signed in.
+</Note>
+
+### Change a verified provider
+
+Changes that affect who the provider can sign in need their own DNS record. These are changes to the email domain, issuer, certificate, entry point, OIDC endpoints, client ID, audience, NameID format, or email attribute mapping.
+
+When you save one of these changes, the provider shows **Change pending** and the dialog lists what is waiting to change. Your current settings keep signing people in until Bland finds the new record. To finish, add the record and click **Check DNS**. To open the dialog later, click **Finish change**. To cancel the change, click **Discard change**. For the order to follow when you rotate a certificate, see the [certificate expiration FAQ](#frequently-asked-questions).
+
+Other changes apply as soon as you save. These include name, image, and group mappings, the client secret, scopes, and PKCE. If you save them together with a change that needs a record, they wait for it too.
+
+Providers verified before Bland required a DNS record keep working with no action.
+
+<Warning>
+If you delete and recreate a provider, SSO sign-in for its domain stops until you verify the new provider. Have DNS access ready before you start.
+</Warning>
 
 ---
 
@@ -63,9 +118,9 @@ Before configuring SSO, ensure you have:
 
 <AccordionGroup>
   <Accordion title="Step 1: Create OIDC Application">
-    1. Sign in to [Okta Admin Console](https://admin.okta.com)
-    2. Go to **Applications** → **Applications**
-    3. Click **Create App Integration**
+    1. Sign in to your organization's Okta Admin Console
+    2. Go to **Applications and Resources** → **Applications** (**Applications** → **Applications** in some orgs)
+    3. Click **Create App Integration**. If Okta asks, select **Classic experience**
     4. Select **OIDC - OpenID Connect** as the Sign-in method
     5. Select **Web Application** as the Application type
     6. Click **Next**
@@ -78,8 +133,7 @@ Before configuring SSO, ensure you have:
 
     **Grant Type:**
     - ✅ Authorization Code
-    - ✅ Refresh Token (recommended)
-    - ❌ Implicit (not recommended)
+    - ❌ Refresh Token and Implicit (Bland doesn't use them)
 
     **Sign-in redirect URIs:**
     ```
@@ -87,11 +141,8 @@ Before configuring SSO, ensure you have:
     ```
     <Info>Replace `[provider-id]` with your chosen Provider ID (e.g., `company-okta`)</Info>
     
-    **Sign-out redirect URIs:** (Optional)
-    ```
-    https://app.bland.ai/logout
-    ```
-    
+    **Sign-out redirect URIs:** Leave blank. Bland doesn't use one.
+
     **Controlled access:**
     - **Allow everyone in your organization to access** (recommended for company-wide SSO)
     - **Limit access to selected groups** (if you want to control access)
@@ -101,23 +152,25 @@ Before configuring SSO, ensure you have:
   
   <Accordion title="Step 3: Configure Claims (Optional)">
     For role mapping:
-    1. Go to **Sign On** tab → **OpenID Connect ID Token** → **Edit**
-    2. Click **Add Claim**
-    3. Configure:
-       - **Name**: `groups`
-       - **Include in**: ID Token, Access Token
-       - **Value type**: Groups
-       - **Filter**: `.*` (for all groups)
-       - **Include in**: Any scope
-    4. Click **Create**
+    1. On the app's **Sign On** tab, find **OpenID Connect ID Token** and click **Edit**
+    2. For the group claim type, leave **Filter** selected
+    3. In the groups claim filter, keep the name `groups` and choose which groups to send. For example, **Starts with** `Bland AI` sends only groups whose names begin with `Bland AI`
+    4. Click **Save**
+    5. When you set up the provider in Bland, add `groups` to **Scopes**: `openid email profile groups`. Okta sends groups only when Bland requests this scope
+
+    If you see **Token claims (OIDC)** instead, expand **Show legacy configuration** there to find the filter.
   </Accordion>
   
   <Accordion title="Step 4: Get Configuration Details">
-    From the **Sign On** tab, copy:
-    - **Issuer**: `https://[your-okta-domain].okta.com`
+    From the **General** tab, copy:
     - **Client ID**: The long alphanumeric string
-    - **Client Secret**: Click the eye icon to reveal
-    
+    - **Client Secret**: Under **Client Credentials**
+
+    From the **Sign On** tab, copy:
+    - **Issuer**: `https://[your-okta-domain].okta.com`, or your custom domain if Okta shows one
+
+    The issuer in Bland must match this value exactly. Don't add `/oauth2/default`. That is the issuer of a custom authorization server, which has its own claims, scopes, and access policies.
+
     Okta provides automatic discovery at:
     ```
     https://[your-okta-domain].okta.com/.well-known/openid-configuration
@@ -125,19 +178,20 @@ Before configuring SSO, ensure you have:
   </Accordion>
   
   <Accordion title="Step 5: Configure in Bland">
-    1. Go to **Settings** → **SSO** → **Add Provider**
-    2. Select **OIDC (OpenID Connect)** as Provider Type
+    1. Go to **Settings** → **SSO** → **Create SSO provider**
+    2. Select **Okta**, then choose **OIDC**
     3. Enter:
-       - **Provider ID**: Your chosen ID (e.g., `company-okta`) or leave blank to auto-generate
+       - **Provider ID**: The ID you used in the redirect URI (e.g., `company-okta`)
        - **Email Domain**: `company.com`
        - **Issuer URL**: From Okta (e.g., `https://dev-12345.okta.com`)
        - **Client ID**: From Okta
        - **Client Secret**: From Okta
-    4. Optional: Configure scopes (defaults to `openid email profile`)
-    5. Optional: Enable PKCE for enhanced security (recommended)
-    6. Click **Add Provider**
+    4. For role mapping, change **Scopes** to `openid email profile groups`. The default is `openid email profile`
+    5. Leave **Enable PKCE (recommended)** on, which is the default
+    6. Click **Continue**, check the details, then click **Create SSO provider**
+    7. [Verify your domain](#verify-your-email-domain)
 
-    <Note>Bland will automatically discover OIDC endpoints from the issuer URL. If auto-discovery fails, you can manually specify endpoints in the Optional Endpoints section.</Note>
+    <Note>Bland will automatically discover OIDC endpoints from the issuer URL. If auto-discovery fails, you can manually specify endpoints under **Advanced OIDC options**.</Note>
   </Accordion>
 </AccordionGroup>
 
@@ -145,8 +199,8 @@ Before configuring SSO, ensure you have:
 
 <AccordionGroup>
   <Accordion title="Step 1: Create SAML Application">
-    1. In Okta Admin, go to **Applications** → **Applications**
-    2. Click **Create App Integration**
+    1. In Okta Admin, go to **Applications and Resources** → **Applications** (**Applications** → **Applications** in some orgs)
+    2. Click **Create App Integration**. If Okta asks, select **Classic experience**
     3. Select **SAML 2.0** as the Sign-in method
     4. Click **Next**
     5. Enter **App name**: `Bland SSO`
@@ -164,6 +218,7 @@ Before configuring SSO, ensure you have:
       ```
       https://api.bland.ai/sp/[provider-id]
       ```
+    - **Default RelayState**: Leave blank. A value here stops people from signing in from their Okta dashboard
     - **Name ID format**: `EmailAddress`
     - **Application username**: `Email`
   </Accordion>
@@ -174,14 +229,18 @@ Before configuring SSO, ensure you have:
     | Name | Name Format | Value |
     |------|------------|-------|
     | email | Unspecified | user.email |
-    | firstName | Unspecified | user.firstName |
-    | lastName | Unspecified | user.lastName |
-    | name | Unspecified | user.displayName |
-    
-    For role mapping, add Group Attribute:
-    | Name | Name Format | Filter | 
+    | givenName | Unspecified | user.firstName |
+    | surname | Unspecified | user.lastName |
+
+    These are the names Bland reads by default. If the attribute statements aren't in the setup steps, finish creating the app, then open its **Sign On** tab. Under **Attribute Statements**, expand **Show legacy configuration** and click **Edit**.
+
+    For role mapping, add a group attribute statement:
+
+    | Name | Name Format | Filter |
     |------|------------|--------|
-    | roles | Unspecified | .* |
+    | groups | Unspecified | Starts with `Bland AI` |
+
+    This sends only groups whose names begin with `Bland AI`. See [Role Mapping](#role-mapping-&-group-inheritance) for the names Bland recognizes.
   </Accordion>
   
   <Accordion title="Step 4: Get SAML Configuration">
@@ -190,57 +249,65 @@ Before configuring SSO, ensure you have:
        - **Identity Provider Issuer**
        - **Identity Provider Single Sign-On URL**
        - **X.509 Certificate** (entire content)
-    3. Or download the metadata XML
+    3. Or open the IdP metadata from the **SAML Signing Certificates** section of the same tab, and copy its URL or its XML
   </Accordion>
   
   <Accordion title="Step 5: Configure in Bland">
-    1. Go to **Settings** → **SSO** → **Add Provider**
-    2. Select **SAML 2.0** as Provider Type
+    1. Go to **Settings** → **SSO** → **Create SSO provider**
+    2. Select **Okta**, then choose **SAML 2.0**
     3. Enter basic configuration:
-       - **Provider ID**: Your chosen ID (e.g., `company-okta-saml`) or leave blank to auto-generate
+       - **Provider ID**: The ID you used in the ACS URL and Entity ID (e.g., `company-okta-saml`)
        - **Email Domain**: `company.com`
        - **Issuer URL**: Identity Provider Issuer from Okta
     4. Choose configuration method:
 
        **Option 1: Metadata Import (Recommended)**
-       - Paste the metadata XML from Okta, or
-       - Provide the metadata URL (may have CORS issues locally)
+       - Paste the metadata XML from Okta into **IdP metadata XML**, or
+       - Enter the metadata URL in **IdP metadata URL**. If Bland can't load the URL, paste the XML instead
 
        **Option 2: Manual Configuration**
-       - **Entry Point**: Identity Provider Single Sign-On URL from Okta
-       - **X.509 Certificate**: Paste the entire certificate including BEGIN/END lines
-    5. Click **Add Provider**
-    6. Download SP metadata using the "Metadata" button and upload to Okta if needed
+       - **SAML entry point**: Identity Provider Single Sign-On URL from Okta
+       - **X.509 certificate**: Paste the certificate, with or without the BEGIN/END lines
+    5. Click **Continue**, check the details, then click **Create SSO provider**
+    6. [Verify your domain](#verify-your-email-domain)
   </Accordion>
 </AccordionGroup>
 
 ---
 
-## Azure AD (Microsoft Entra ID)
+## Microsoft Entra ID (Azure AD) {#azure-ad-microsoft-entra-id}
 
-### Azure AD OIDC Setup
+Microsoft Entra ID is the new name for Azure Active Directory (Azure AD). In Bland's setup wizard, select **Microsoft Azure AD**.
+
+### Microsoft Entra ID OIDC Setup {#azure-ad-oidc-setup}
+
+<Info>
+Use [SAML](#azure-ad-saml-setup) if you want Bland to set roles from your groups. With OIDC, Bland reads groups from your IdP's UserInfo endpoint, and Microsoft's doesn't return them.
+</Info>
 
 <AccordionGroup>
   <Accordion title="Step 1: Register Application">
-    1. Sign in to [Azure Portal](https://portal.azure.com)
-    2. Go to **Azure Active Directory** → **App registrations**
+    1. Sign in to the [Microsoft Entra admin center](https://entra.microsoft.com)
+    2. Go to **Entra ID** → **App registrations**
     3. Click **New registration**
     4. Configure:
        - **Name**: `Bland SSO`
-       - **Supported account types**: Accounts in this organizational directory only
+       - **Supported account types**: Single tenant only
        - **Redirect URI**: Web → `https://api.bland.ai/authorization/sso/callback/[provider-id]`
-         (Replace `[provider-id]` with your chosen ID, e.g., `company-azure`)
+         (Replace `[provider-id]` with your chosen ID, e.g., `company-entra`)
     5. Click **Register**
     6. Copy the **Application (client) ID** and **Directory (tenant) ID**
+
+    If the registration form has no redirect URI field, add the URI under **Authentication** after you register.
   </Accordion>
   
   <Accordion title="Step 2: Create Client Secret">
     1. Go to **Certificates & secrets** → **Client secrets**
     2. Click **New client secret**
     3. Description: `Bland SSO Secret`
-    4. Choose expiration (12-24 months recommended)
+    4. Choose an expiration. The longest is 24 months, and Microsoft recommends less than 12. Sign-in stops when the secret expires, so set a reminder
     5. Click **Add**
-    6. **IMMEDIATELY copy the secret value** (won't be shown again)
+    6. **IMMEDIATELY copy the secret Value**, not the Secret ID (the value won't be shown again)
   </Accordion>
   
   <Accordion title="Step 3: Configure Permissions">
@@ -250,102 +317,102 @@ Before configuring SSO, ensure you have:
        - `openid`
        - `profile`
        - `email`
-       - `User.Read`
     4. Click **Grant admin consent for [Organization]**
   </Accordion>
   
-  <Accordion title="Step 4: Configure Token Claims">
-    1. Go to **Token configuration**
-    2. Click **Add optional claim** → **ID**
-    3. Select: `email`, `family_name`, `given_name`, `preferred_username`
-    4. For role mapping, click **Add groups claim**:
-       - Select **Security groups**
-       - Under **ID**, select **Group ID**
+  <Accordion title="Step 4: Check User Email Addresses" id="step-4-configure-token-claims">
+    Each user needs an email address in the **Email** property of their Entra profile, at the domain you're setting up. Entra sends no email for a user without one, and Bland can't sign them in. This can affect users who have no mailbox.
+
+    You don't need to add optional claims or a groups claim under **Token configuration**. Bland doesn't read them.
   </Accordion>
   
   <Accordion title="Step 5: Configure in Bland">
-    1. In Bland, go to **Settings** → **SSO** → **Add Provider**
-    2. Select **OIDC (OpenID Connect)**
+    1. In Bland, go to **Settings** → **SSO** → **Create SSO provider**
+    2. Select **Microsoft Azure AD**, then choose **OIDC**
     3. Enter:
-       - **Provider ID**: Your chosen ID (e.g., `company-azure`) or leave blank to auto-generate
+       - **Provider ID**: The ID you used in the redirect URI (e.g., `company-entra`)
        - **Email Domain**: `company.com`
        - **Issuer URL**: `https://login.microsoftonline.com/[tenant-id]/v2.0`
          (Replace `[tenant-id]` with your Directory (tenant) ID)
-       - **Client ID**: Application (client) ID from Azure
-       - **Client Secret**: Secret value from Azure
-    4. Optional: Configure scopes (defaults to `openid email profile`)
-    5. Click **Add Provider**
+       - **Client ID**: Application (client) ID from Entra
+       - **Client Secret**: Secret value from Entra
+    4. Leave **Scopes** as `openid email profile`
+    5. Click **Continue**, check the details, then click **Create SSO provider**
+    6. [Verify your domain](#verify-your-email-domain)
 
-    <Note>Azure AD endpoints will be automatically discovered. The issuer URL must include `/v2.0` for the v2.0 endpoint.</Note>
+    <Note>Bland discovers the Entra endpoints automatically. The issuer URL must end in `/v2.0`, with no trailing slash.</Note>
   </Accordion>
 </AccordionGroup>
 
-### Azure AD SAML Setup
+### Microsoft Entra ID SAML Setup {#azure-ad-saml-setup}
 
 <AccordionGroup>
   <Accordion title="Step 1: Create Enterprise Application">
-    1. In Azure AD, go to **Enterprise applications**
+    1. In the [Microsoft Entra admin center](https://entra.microsoft.com), go to **Entra ID** → **Enterprise apps**
     2. Click **New application** → **Create your own application**
     3. Name: `Bland SSO SAML`
-    4. Select: **Integrate any other application you don't find in the gallery**
+    4. Select: **Integrate any other application you don't find in the gallery (Non-gallery)**
     5. Click **Create**
+    6. Go to **Users and groups** and assign the people or groups who should have access
   </Accordion>
   
   <Accordion title="Step 2: Configure SAML">
     1. Go to **Single sign-on** → Select **SAML**
     2. Edit **Basic SAML Configuration**:
        - **Identifier (Entity ID)**: `https://api.bland.ai/sp/[provider-id]`
-         (Replace `[provider-id]` with your chosen ID, e.g., `company-azure-saml`)
+         (Replace `[provider-id]` with your chosen ID, e.g., `company-entra-saml`)
        - **Reply URL**: `https://api.bland.ai/authorization/sso/saml2/sp/acs/[provider-id]`
-       - **Sign on URL**: `https://app.bland.ai/login`
+       - **Sign on URL**: Leave blank, so the app in My Apps signs people straight in to Bland
+       - **Relay State**: Leave blank. A value here stops people from signing in from My Apps
   </Accordion>
   
   <Accordion title="Step 3: Configure Attributes">
-    Edit **User Attributes & Claims**:
-    
+    Keep Entra's default claims under **Attributes & Claims**. When you select **Microsoft Azure AD** in Bland's wizard, Bland expects these full claim names, so don't shorten or rename them:
+
     | Claim Name | Source Attribute |
     |------------|------------------|
-    | emailaddress | user.mail |
-    | givenname | user.givenname |
-    | surname | user.surname |
-    | name | user.displayname |
-    
-    Simplify by editing each claim name to: `email`, `firstName`, `lastName`, `name`
+    | `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress` | user.mail |
+    | `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname` | user.givenname |
+    | `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname` | user.surname |
+
+    Entra leaves out `emailaddress` when a user has no email address in their profile. Bland then uses the **Unique User Identifier (Name ID)**, which is the user principal name by default. If your users' principal names are their email addresses, sign-in works either way. Otherwise, give each user an email address before they sign in.
+
+    For role mapping, see [Entra group claims](#azure-ad-configuration).
   </Accordion>
   
   <Accordion title="Step 4: Download Certificate">
-    1. In **SAML Certificates**, download **Certificate (Base64)**
-    2. Copy **Login URL** and **Azure AD Identifier**
+    1. In **SAML Certificates**, download **Certificate (Base64)**, or **Federation Metadata XML** to import everything at once
+    2. Copy **Login URL** and **Microsoft Entra Identifier**
   </Accordion>
   
   <Accordion title="Step 5: Configure in Bland">
-    1. Go to **Settings** → **SSO** → **Add Provider**
-    2. Select **SAML 2.0** as Provider Type
+    1. Go to **Settings** → **SSO** → **Create SSO provider**
+    2. Select **Microsoft Azure AD**, then choose **SAML 2.0**
     3. Enter basic configuration:
-       - **Provider ID**: Your chosen ID (e.g., `company-azure-saml`) or leave blank to auto-generate
+       - **Provider ID**: The ID you used in the ACS URL and Entity ID (e.g., `company-entra-saml`)
        - **Email Domain**: `company.com`
-       - **Issuer URL**: Azure AD Identifier from Step 4
+       - **Issuer URL**: Microsoft Entra Identifier from Step 4 (`https://sts.windows.net/[tenant-id]/`, including the trailing slash)
     4. Choose configuration method:
 
        **Option 1: Manual Configuration**
-       - **Entry Point**: Login URL from Azure
-       - **X.509 Certificate**: Paste the downloaded certificate (Base64)
+       - **SAML entry point**: Login URL from Entra
+       - **X.509 certificate**: Paste the downloaded certificate (Base64)
 
        **Option 2: Metadata Import**
-       - Download Federation Metadata XML from Azure
-       - Paste the entire XML in the IdP Metadata XML field
-    5. Click **Add Provider**
-    6. Download SP metadata using the "Metadata" button if needed by Azure
+       - Download Federation Metadata XML from Entra
+       - Paste the entire XML in the **IdP metadata XML** field
+    5. Click **Continue**, check the details, then click **Create SSO provider**
+    6. [Verify your domain](#verify-your-email-domain)
   </Accordion>
 </AccordionGroup>
 
-### Azure AD Compliance & Advanced Features
+### Microsoft Entra ID Compliance & Advanced Features {#azure-ad-compliance-&-advanced-features}
+
+These are optional Entra features. Some need a Microsoft Entra ID P1 or P2 license.
 
 **Compliance Considerations:**
-- Azure AD provides detailed audit logs with configurable retention
+- Entra keeps audit and sign-in logs for 7 days on the free tier, and 30 days with P1 or P2. To keep them longer, send them to Azure Monitor or a storage account
 - Use **Privileged Identity Management (PIM)** for just-in-time admin access
-- Enable **Identity Protection** for risk-based conditional access
-- Configure log retention per compliance requirements (GDPR, HIPAA, etc.)
 
 **Advanced Security:**
 - **Conditional Access Policies**: Require MFA, restrict by location/device
@@ -365,54 +432,51 @@ OIDC is the recommended approach for Google Workspace. It's simpler to configure
 <AccordionGroup>
   <Accordion title="Step 1: Create OAuth 2.0 Credentials">
     1. Go to [Google Cloud Console](https://console.cloud.google.com)
-    2. Select or create a project for your organization
-    3. Navigate to **APIs & Services** > **Credentials**
-    4. Click **Create Credentials** > **OAuth client ID**
-    5. If prompted, configure the **OAuth consent screen** first:
-       - Select **Internal** (restricts to your organization)
-       - Fill in app name: `Bland SSO`
-       - Add scopes: `openid`, `email`, `profile`
-       - Save
-    6. Back in Credentials, select Application type: **Web application**
+    2. Select or create a project that belongs to your Google Workspace organization
+    3. Open **Google Auth Platform** > **Clients**
+    4. If Google asks you to set up Google Auth Platform first:
+       - Enter the app name: `Bland SSO`
+       - For the audience, select **Internal** (restricts to your organization)
+       - Finish the setup, then return to **Clients**
+    5. Click **Create client**
+    6. Select Application type: **Web application**
     7. Name: `Bland SSO`
     8. Under **Authorized redirect URIs**, add:
        ```
        https://api.bland.ai/authorization/sso/callback/[provider-id]
        ```
-       <Info>Replace `[provider-id]` with your chosen Provider ID (e.g., `company-google`). If you don't know it yet, you can update this after creating the provider in Bland.</Info>
+       <Info>Replace `[provider-id]` with your chosen Provider ID (e.g., `company-google`), and enter the same ID in Bland.</Info>
     9. Click **Create**
-    10. Copy the **Client ID** and **Client Secret**
+    10. Copy the **Client ID** and **Client Secret** right away. Google shows the full secret only once
   </Accordion>
 
   <Accordion title="Step 2: Configure in Bland">
-    1. Go to **Settings** > **SSO** > **Add Provider**
+    1. Go to **Settings** > **SSO** > **Create SSO provider**
     2. Select **Google Workspace** (the wizard will use OIDC automatically)
     3. Enter:
+       - **Provider ID**: The ID you used in the redirect URI
        - **Email Domain**: `company.com`
        - **Client ID**: From Google Cloud Console
        - **Client Secret**: From Google Cloud Console
        - Issuer is pre-filled as `https://accounts.google.com`
-    4. Click **Create**
-    5. If you auto-generated the Provider ID, copy it and update the redirect URI in Google Cloud Console
+    4. Leave **Scopes** as `openid email profile`
+    5. Click **Continue**, check the details, then click **Create SSO provider**
+    6. [Verify your domain](#verify-your-email-domain)
 
     <Note>OIDC endpoints are automatically discovered from Google's well-known configuration. No manual endpoint setup is needed.</Note>
   </Accordion>
 
-  <Accordion title="Step 3: Configure Group Claims (Optional)">
-    For role mapping based on Google Groups:
-    1. In Google Cloud Console, enable the **Google Workspace Admin SDK**
-    2. Configure your OAuth app to request the `groups` scope
-    3. Create Google Groups matching Bland's role patterns:
-       - `bland-admin@company.com` for Admin role
-       - `bland-operator@company.com` for Operator role
-       - `bland-viewer@company.com` for Viewer role
+  <Accordion title="Step 3: Assign Roles" id="step-3-configure-group-claims-optional">
+    Google doesn't send group memberships with OIDC, so Bland can't set roles from Google Groups with this setup. Don't add a `groups` scope in Bland. Google rejects it and sign-in fails.
+
+    New members get your organization's default member role, and you can change roles in **Settings > Users**. To set roles from Google Groups, use [Google Workspace SAML](#google-workspace-saml-setup) instead.
   </Accordion>
 </AccordionGroup>
 
 ### Google Workspace SAML Setup
 
 <Info>
-Google Workspace also supports SAML 2.0 via the Admin Console. Use this if your organization requires SAML for compliance reasons.
+Google Workspace also supports SAML 2.0 via the Admin Console. Use this if your organization requires SAML, or if you want Bland to set roles from Google Groups.
 </Info>
 
 <Steps>
@@ -444,8 +508,8 @@ Google Workspace also supports SAML 2.0 via the Admin Console. Use this if your 
     - **ACS URL**: `https://api.bland.ai/authorization/sso/saml2/sp/acs/[provider-id]`
       (Replace `[provider-id]` with your chosen ID, e.g., `company-google`)
     - **Entity ID**: `https://api.bland.ai/sp/[provider-id]`
-    - **Start URL**: `https://app.bland.ai/login` (optional)
-    - **Signed response**: Checked
+    - **Start URL**: Leave blank. A value here stops people from signing in from their Google app launcher
+    - **Signed response**: Leave unchecked. Google signs the assertion, which is enough
     - **Name ID format**: `EMAIL`
     - **Name ID**: `Basic Information > Primary email`
   </Step>
@@ -456,44 +520,38 @@ Google Workspace also supports SAML 2.0 via the Admin Console. Use this if your 
     | Google Directory | App Attribute |
     |-----------------|---------------|
     | Primary email | email |
-    | First name | firstName |
-    | Last name | lastName |
-    | Full name | name |
+    | First name | givenName |
+    | Last name | surname |
+
+    For role mapping, use the **Group membership (optional)** section on the same page. Select the groups to send, such as `bland-admin`, and enter `groups` as the **App attribute**. See [Role Mapping](#role-mapping-&-group-inheritance) for the names Bland recognizes.
   </Step>
 
   <Step title="Configure in Bland">
-    1. Go to **Settings** > **SSO** > **Add Provider**
-    2. Select **Other (SAML)** as Provider Type
+    1. Go to **Settings** > **SSO** > **Create SSO provider**
+    2. Select **Other (SAML)**
     3. Enter:
+       - **Provider ID**: The ID you used in the ACS URL and Entity ID
        - **Email Domain**: `company.com`
        - **Issuer URL**: Entity ID from Google
     4. Provide your SAML configuration:
-       - **Option 1: Metadata Import** — Paste the metadata XML from Google
-       - **Option 2: Manual** — Enter the SSO URL and Certificate
-    5. Click **Create**
-    6. Enable the app for desired organizational units in Google Admin Console
+       - **Option 1: Metadata Import**: Paste the metadata XML from Google into **IdP metadata XML**
+       - **Option 2: Manual**: Enter the SSO URL as the **SAML entry point**, and paste the **X.509 certificate**
+    5. Click **Continue**, check the details, then click **Create SSO provider**
+    6. [Verify your domain](#verify-your-email-domain)
+    7. In Google Admin Console, open the app's **User access** settings and turn it on for everyone or for the organizational units that need it
   </Step>
 </Steps>
 
 <Warning>
-Google Workspace SAML changes can take up to 24 hours to propagate, though typically activate within 15 minutes.
+Google Workspace SAML changes can take up to 24 hours to take effect, though they're usually faster.
 </Warning>
 
 ### Google Workspace Security Features
 
-**Context-Aware Access:**
-- Configure access levels based on device trust status, IP location, and user/group membership
+These are optional Google Workspace features. Some need a specific edition.
 
-**Compliance and Logging:**
-- **Access Transparency**: Logs of admin actions (Enterprise editions)
-- **Data Regions**: Configure data residency requirements
-- **Audit Logs**: Export SAML events to BigQuery for analysis
-- **SIEM Integration**: Connect logs to security monitoring tools
-
-**Password Security:**
-- Enable password alert for compromised passwords
-- Configure strong password requirements
-- Regular rotation policies
+- **Context-Aware Access**: Allow sign-in to the Bland SAML app only from trusted devices, IP ranges, or locations. Google checks these rules at each sign-in
+- **SAML log events**: Review sign-ins to the Bland SAML app in the Admin console
 
 ---
 
@@ -507,13 +565,14 @@ Google Workspace SAML changes can take up to 24 hours to propagate, though typic
     2. Settings:
        - **Allowed Callback URLs**: `https://api.bland.ai/authorization/sso/callback/[provider-id]`
          (Replace `[provider-id]` with your chosen ID, e.g., `company-auth0`)
-       - **Allowed Web Origins**: `https://app.bland.ai`
-    3. In Bland, configure with:
-       - **Provider ID**: Your chosen ID or leave blank to auto-generate
+    3. On the **Credentials** tab, set the authentication method to **Client Secret (Basic)**, which is the method Bland uses
+    4. In Bland, select **Other (OIDC)** and configure with:
+       - **Provider ID**: The ID you used in the callback URL
        - **Email Domain**: Your organization's email domain
-       - **Issuer**: `https://[your-domain].auth0.com/`
+       - **Issuer URL**: `https://[your-domain].auth0.com/`, including the trailing slash. Copy your exact domain from the application's settings
        - **Client ID** and **Client Secret** from Auth0
-    4. Auth0 endpoints will be auto-discovered from the issuer URL
+    5. Auth0 endpoints will be auto-discovered from the issuer URL
+    6. [Verify your domain](#verify-your-email-domain)
   </Accordion>
   
   <Accordion title="SAML Configuration">
@@ -522,37 +581,70 @@ Google Workspace SAML changes can take up to 24 hours to propagate, though typic
     3. Configure:
        - **Application Callback URL**: `https://api.bland.ai/authorization/sso/saml2/sp/acs/[provider-id]`
          (Replace `[provider-id]` with your chosen ID)
-       - **Settings**: Configure attribute mappings for email, firstName, lastName
-    4. In Bland, add SAML provider with:
-       - **Provider ID**: Your chosen ID or leave blank to auto-generate
-       - Auth0's metadata or manual configuration
+    4. On the addon's **Usage** tab, download the identity provider metadata and copy the **Issuer**
+    5. In Bland, select **Other (SAML)** and enter:
+       - **Provider ID**: The ID you used in the callback URL
+       - **Email Domain**: Your organization's email domain
+       - **Issuer URL**: The issuer from the **Usage** tab
+       - **IdP metadata XML**: The metadata you downloaded
+    6. Under **Advanced SAML options**, turn on **Customize attribute mapping** and enter the names Auth0 uses by default:
+       - **Email attribute**: `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress`
+       - **Name attribute**: `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name`
+    7. Click **Continue**, check the details, then click **Create SSO provider**
+    8. [Verify your domain](#verify-your-email-domain)
   </Accordion>
 </AccordionGroup>
 
 ### Ping Identity
 
-Both OIDC and SAML supported:
-- **OIDC**: Configure redirect URI with your chosen provider ID
-- **SAML**: Use SP Entity ID format `https://api.bland.ai/sp/[provider-id]`
-- Provider ID can be specified or auto-generated in Bland
+These steps are for PingOne. Both OIDC and SAML are supported:
+- **OIDC**: Create an OIDC web app. Set the redirect URI to `https://api.bland.ai/authorization/sso/callback/[provider-id]`, and set **Token Endpoint Authentication Method** to **Client Secret Basic**. In Bland, select **Other (OIDC)** and enter the app's issuer, client ID, and client secret
+- **SAML**: Create a SAML application. Set **ACS URLs** to `https://api.bland.ai/authorization/sso/saml2/sp/acs/[provider-id]` and **Entity ID** to `https://api.bland.ai/sp/[provider-id]`. Then add attribute mappings that send the email address as `email`, the given name as `givenName`, and the family name as `surname`. In Bland, select **Other (SAML)** and paste the application's metadata XML
+- For role mapping, use SAML and send **Group Names** as `groups`
+
+Use the same provider ID in PingOne and Bland, then [verify your domain](#verify-your-email-domain).
 
 ### OneLogin
 
 Supports both protocols:
-- Create app from catalog or custom connector
-- Configure with your chosen provider ID in all endpoints
-- Download SP metadata from Bland after provider creation for SAML
+- **OIDC**: Add the OpenID Connect (OIDC) app and set the redirect URI to `https://api.bland.ai/authorization/sso/callback/[provider-id]`. On the **SSO** tab, set the token endpoint **Authentication Method** to **Basic**. In Bland, select **Other (OIDC)** and enter the issuer `https://[your-subdomain].onelogin.com/oidc/2`, the client ID, and the client secret
+- **SAML**: Add the **SAML Custom Connector (Advanced)** app. Set **Audience (EntityID)** to `https://api.bland.ai/sp/[provider-id]`, and set both **Recipient** and **ACS (Consumer) URL** to `https://api.bland.ai/authorization/sso/saml2/sp/acs/[provider-id]`. Enter a matching **ACS (Consumer) URL Validator**, and leave **RelayState** blank. On the **Parameters** tab, add `email`, `givenName`, and `surname`, and include each in the SAML assertion. In Bland, select **Other (SAML)** and paste the app's metadata XML
+- For role mapping with OIDC, map the **Groups** parameter on the **Parameters** tab, then add `groups` to **Scopes** in Bland
+
+Use the same provider ID in OneLogin and Bland, then [verify your domain](#verify-your-email-domain).
+
+### ADFS
+
+Use SAML:
+1. In AD FS Management, add a **Claims aware** relying party trust and enter its data manually
+2. Select **Enable support for the SAML 2.0 WebSSO protocol** and enter `https://api.bland.ai/authorization/sso/saml2/sp/acs/[provider-id]`
+3. Add the relying party trust identifier `https://api.bland.ai/sp/[provider-id]`
+4. Click **Edit Claim Issuance Policy** and add a **Send LDAP Attributes as Claims** rule for Active Directory:
+
+   | LDAP attribute | Outgoing claim type |
+   |----------------|---------------------|
+   | E-Mail-Addresses | Name ID |
+   | E-Mail-Addresses | `email` |
+   | Given-Name | `givenName` |
+   | Surname | `surname` |
+
+5. In Bland, select **Other (SAML)**. Enter your Federation Service identifier as the **Issuer URL**, and paste your federation metadata XML
+6. [Verify your domain](#verify-your-email-domain)
+
+For role mapping, add the [ADFS group claim](#adfs-configuration).
 
 ---
 
 ## URL Reference
+
+These URLs are for organizations that use `app.bland.ai`. If you use a regional address, the host is different. The setup wizard shows the exact URLs for your organization.
 
 ### OIDC Endpoints
 
 | Endpoint | URL Format | Notes |
 |----------|------------|--------|
 | Redirect URI | `https://api.bland.ai/authorization/sso/callback/[provider-id]` | Replace `[provider-id]` with your chosen ID |
-| Discovery | Auto-discovery from issuer URL | Endpoints fetched automatically |
+| Discovery | `[issuer]/.well-known/openid-configuration` | Read once, when you create the provider |
 
 ### SAML Endpoints
 
@@ -560,14 +652,16 @@ Supports both protocols:
 |----------|------------|--------|
 | ACS URL | `https://api.bland.ai/authorization/sso/saml2/sp/acs/[provider-id]` | Assertion Consumer Service URL |
 | SP Entity ID | `https://api.bland.ai/sp/[provider-id]` | Service Provider identifier |
-| SP Metadata | Generated after provider creation | Download from SSO settings |
+| SP Metadata | Generated after provider creation | Click **Download metadata** in the SSO settings |
+
+People can start SAML sign-in from Bland or from your IdP's app launcher. To allow the launcher, leave the relay state or start URL blank in your IdP. OIDC sign-in always starts from **Sign in with SSO** in Bland.
 
 <Note>
-**Existing connections**: SAML connections you set up earlier use the `/sso/saml2/callback/` ACS URL and keep working. The SSO settings in the Bland dashboard show the exact ACS URL for each connection. If you add the new `/sso/saml2/sp/acs/` URL to your identity provider, keep the old URL too.
+**Existing connections**: SAML connections you set up earlier use the `/sso/saml2/callback/` ACS URL and keep working. To see a connection's exact ACS URL and SP Entity ID, click **Edit SSO provider** in the Bland dashboard. If you add the new `/sso/saml2/sp/acs/` URL to your identity provider, keep the old URL too.
 </Note>
 
 <Note>
-**Provider ID**: You can specify your own provider ID (e.g., `company-okta`, `acme-azure`) or leave it blank to auto-generate. Once created, the provider ID cannot be changed.
+**Provider ID**: You can specify your own provider ID (e.g., `company-okta`, `acme-azure`) or leave it blank. Bland then uses your email domain with hyphens, such as `company-com`. IDs can use letters, numbers, dots, hyphens, and underscores, and each must be unique across Bland. Once created, the provider ID cannot be changed.
 </Note>
 
 ---
@@ -577,66 +671,83 @@ Supports both protocols:
 ### Common Issues
 
 <AccordionGroup>
+  <Accordion title="DNS record not found, or the provider stays Not verified">
+    **Cause**: The TXT record hasn't appeared yet, has the wrong name or value, or has expired
+
+    **Solution**:
+    - **Recently added**: New records can take a few hours to appear. Wait, then click **Check DNS** again
+    - **Wrong name**: The record must be at `_bland-sso.company.com`, not at `company.com`
+    - **Domain added twice**: Some DNS providers add your domain to the name, which creates `_bland-sso.company.com.company.com`. Enter only `_bland-sso` instead
+    - **Different value**: Copy the whole value again, including `bland-domain-verification=`
+    - **Expired or replaced record**: Click **Get DNS record** and replace the old record in your DNS settings
+    - To see what your DNS returns, run `dig +short TXT _bland-sso.company.com`
+  </Accordion>
+
   <Accordion title="Authentication fails with redirect/callback error">
     **Cause**: URL mismatch between Bland and your IdP
 
     **Solution**:
     - **OIDC**: Verify redirect URI matches exactly: `https://api.bland.ai/authorization/sso/callback/[provider-id]`
-    - **SAML**: Verify that the ACS URL in your IdP matches the ACS URL shown for your connection in the SSO settings in the Bland dashboard. New connections use `https://api.bland.ai/authorization/sso/saml2/sp/acs/[provider-id]`. Connections you set up earlier keep the ACS URL they already use.
+    - **SAML**: Verify that the ACS URL in your IdP matches the ACS URL Bland shows when you click **Edit SSO provider**. New connections use `https://api.bland.ai/authorization/sso/saml2/sp/acs/[provider-id]`. Connections you set up earlier keep the ACS URL they already use.
     - Check for trailing slashes, extra spaces, or HTTP vs HTTPS
     - Ensure the provider ID is identical in both Bland and your IdP
+    - **SAML from an app launcher**: If sign-in works from Bland but not from your IdP, clear the relay state or start URL in your IdP
   </Accordion>
 
   <Accordion title="Invalid credentials or signature errors">
     **Cause**: Wrong, expired, or mismatched credentials
 
     **Solution for OIDC**:
-    - Regenerate client secret in your IdP and update in Bland immediately
+    - Create a new client secret in your IdP and [update it in Bland](#certificate-&-secret-management)
     - Verify no extra spaces when pasting credentials
-    - Check the issuer URL format (Azure needs `/v2.0`, Okta may need `/oauth2/default`)
+    - Check that the issuer URL matches the `issuer` in your IdP's discovery document exactly, including any trailing slash. Entra needs `/v2.0`, and Auth0 needs a trailing slash
+    - Check that your IdP accepts the client secret with HTTP Basic authentication (`client_secret_basic`)
 
     **Solution for SAML**:
     - Re-download the certificate from your IdP
-    - Include the full certificate with `-----BEGIN CERTIFICATE-----` and `-----END CERTIFICATE-----` lines
+    - Paste the whole certificate, with or without the `-----BEGIN CERTIFICATE-----` and `-----END CERTIFICATE-----` lines
     - Check certificate expiration date
+    - Check that the issuer matches your IdP's entity ID exactly. A mismatch gives the same error as a bad signature
   </Accordion>
 
   <Accordion title="Audience/Entity ID validation failed (SAML)">
     **Cause**: SP Entity ID mismatch
 
     **Solution**:
-    - Ensure Entity ID matches exactly: `https://api.bland.ai/sp/[provider-id]`
+    - Ensure Entity ID matches the **SP Entity ID** Bland shows when you click **Edit SSO provider**. New connections use `https://api.bland.ai/sp/[provider-id]`
     - Use the same provider ID in both Bland and your IdP
-    - If you auto-generated the ID in Bland, copy it to your IdP configuration
+    - If you left the Provider ID blank in Bland, copy the ID from the SSO settings into your IdP configuration
   </Accordion>
 
-  <Accordion title="User not being provisioned or account_not_found">
-    **Cause**: Missing or incorrect user attributes
+  <Accordion title="User can't sign in or isn't provisioned" id="user-not-being-provisioned-or-account_not_found">
+    **Cause**: The IdP sent no email address, or one that isn't at the provider's domain
 
     **Solution**:
-    - Verify attribute mappings in your IdP (email is required)
-    - Ensure the user has an email address in their IdP profile
-    - For SAML: Set NameID format to `emailAddress` and use "Unspecified" for attribute name format
-    - Check that attributes are actually being sent in the authentication response
+    - Ensure the user has an email address in their IdP profile, at your verified domain or a subdomain of it
+    - For SAML: Check that your IdP sends the email in the attribute Bland reads, which is `email` unless you changed the mapping or selected **Microsoft Azure AD**. If that attribute is missing, Bland uses the NameID as the email address
+    - For SAML: Check that your IdP sends a NameID. Bland needs one, in any format
+    - Check that the user is assigned to the app in your IdP
+    - Check whether someone removed the user from your organization in Bland. SSO doesn't add removed members back, so an owner or admin has to add them in **Settings > Users**
   </Accordion>
 
   <Accordion title="User gets wrong role or default role">
-    **Cause**: Groups not being sent in token/assertion, or group names don't match expected patterns
+    **Cause**: Groups not being sent to Bland, or group names don't match expected patterns
 
     **Solution**:
-    - Verify groups claim is configured in your IdP
+    - Check that [role mapping works](#role-mapping-&-group-inheritance) with your IdP and protocol
+    - Verify groups claim is configured in your IdP, and that it sends group names, not IDs
     - Check that the user is a member of the expected groups
-    - For OIDC: Ensure the `groups` scope is requested
-    - For Okta: Ensure groups are assigned to the application, not just users
-    - Use browser DevTools or SAML tracer to inspect the actual groups being sent
-    - Users without matching groups default to the `viewer` role
+    - For Okta and OneLogin OIDC: Ensure `groups` is in the provider's **Scopes** in Bland
+    - For Okta: Ensure the groups match the filter you set
+    - For SAML: Use a SAML tracer to inspect the actual groups being sent
+    - New members without a matching group get your organization's default member role, which is `viewer` unless you change it
   </Accordion>
 </AccordionGroup>
 
 ### Testing Your Configuration
 
-1. **Use Test Button**: In Bland SSO settings, click Test next to your provider
-2. **Check Browser Console**: Open Developer Tools (F12) → Network tab for detailed errors
+1. **Test the provider**: In Bland SSO settings, click **Test SSO provider** next to your provider. The test signs your browser in as the account your IdP returns
+2. **Check the error code**: Open Developer Tools (F12) → Network tab, turn on **Preserve log**, and sign in again. When sign-in fails, the redirect to Bland's login page has `error` and usually `error_description` in its URL. See the [error code reference](#appendix-error-code-reference)
 3. **Verify in IdP**: Check IdP audit logs for authentication attempts
 4. **Test with Different User**: Try a non-admin account to verify permissions
 5. **Test in Incognito Mode**: Always test in incognito/private browsing mode to avoid cached sessions
@@ -644,29 +755,29 @@ Supports both protocols:
 ### Advanced Debugging Tools
 
 **For SAML:**
-- [SAML Chrome Panel](https://chrome.google.com/webstore/detail/saml-chrome-panel) - Chrome extension
-- [SAML-tracer](https://addons.mozilla.org/en-US/firefox/addon/saml-tracer/) - Firefox addon
+- SAML-tracer - Browser extension for [Chrome](https://chromewebstore.google.com/detail/saml-tracer/mpdajninpobndbfcldcmbpnnbhibjmch) and [Firefox](https://addons.mozilla.org/en-US/firefox/addon/saml-tracer/)
+- [SAML Chrome Panel](https://chromewebstore.google.com/detail/saml-chrome-panel/paijfdbeoenhembfhkhllainmocckace) - Chrome extension
 - Capture and decode SAML responses to verify attributes
 
 **For OIDC:**
-- Use [jwt.io](https://jwt.io) to decode ID tokens
-- Verify `iss` (issuer), `aud` (audience), and claims
+- Tokens go straight from your IdP to Bland, so they don't appear in the browser. Use your IdP's logs or token preview to check the claims it sends
+- Check that the issuer in Bland matches `issuer` in `[issuer]/.well-known/openid-configuration`
 
 **Network Analysis:**
-- Export HAR file from browser Network tab for support
+- Export a HAR file from the browser Network tab for support. Remove cookies and tokens before you share it
 
 ### Debug Checklist
 
 {/* Written as JSX, not a Markdown task list, so each checkbox has a label tied to it with id and htmlFor. A Markdown task list renders checkboxes with no accessible name. */}
 <ul className="contains-task-list">
-  <li className="task-list-item"><input type="checkbox" id="sso-debug-email-domain" disabled /> <label htmlFor="sso-debug-email-domain">Email domain matches exactly (no www, no subdomains)</label></li>
-  <li className="task-list-item"><input type="checkbox" id="sso-debug-provider-active" disabled /> <label htmlFor="sso-debug-provider-active">Provider is active in Bland settings</label></li>
+  <li className="task-list-item"><input type="checkbox" id="sso-debug-email-domain" disabled /> <label htmlFor="sso-debug-email-domain">Email domain is the part after @ in your users' email addresses (no www)</label></li>
+  <li className="task-list-item"><input type="checkbox" id="sso-debug-domain-verified" disabled /> <label htmlFor="sso-debug-domain-verified">Provider shows Verified, with no change pending</label></li>
   <li className="task-list-item"><input type="checkbox" id="sso-debug-user-assigned" disabled /> <label htmlFor="sso-debug-user-assigned">User is assigned to application in IdP</label></li>
   <li className="task-list-item"><input type="checkbox" id="sso-debug-urls-updated" disabled /> <label htmlFor="sso-debug-urls-updated">URLs updated with actual provider ID</label></li>
   <li className="task-list-item"><input type="checkbox" id="sso-debug-certificates" disabled /> <label htmlFor="sso-debug-certificates">Certificates valid and not expired (SAML)</label></li>
   <li className="task-list-item"><input type="checkbox" id="sso-debug-client-secrets" disabled /> <label htmlFor="sso-debug-client-secrets">Client secrets valid and not expired (OIDC)</label></li>
   <li className="task-list-item"><input type="checkbox" id="sso-debug-attributes" disabled /> <label htmlFor="sso-debug-attributes">Attributes properly mapped</label></li>
-  <li className="task-list-item"><input type="checkbox" id="sso-debug-test-button" disabled /> <label htmlFor="sso-debug-test-button">Test button works successfully</label></li>
+  <li className="task-list-item"><input type="checkbox" id="sso-debug-test-button" disabled /> <label htmlFor="sso-debug-test-button">Test SSO provider works successfully</label></li>
 </ul>
 
 ---
@@ -680,12 +791,14 @@ Supports both protocols:
 </Warning>
 
 - **SAML Certificates**: 
-  - Monitor expiration dates (typically 1-3 years)
+  - Monitor the expiration date your IdP shows
+  - Follow the order in the [certificate expiration FAQ](#frequently-asked-questions), so sign-in keeps working while you rotate
   - Rotate during low-usage periods
   - Keep backup of current working certificates
 - **OIDC Secrets**: 
   - Rotate every 6-12 months
-  - Regenerate in IdP first, then update in Bland immediately
+  - To rotate without interrupting sign-in, add a second secret in your IdP and keep the old one active. In Bland, click **Edit SSO provider**, enter the new secret in **Client secret**, and click **Save changes**. It takes effect right away, with no DNS record. Click **Test SSO provider**, then delete the old secret in your IdP. Okta, Microsoft Entra ID, and Google support two active secrets
+  - If your IdP allows only one secret, as Auth0 does, sign-in fails from when you replace it until you save the new one in Bland. Do this during a quiet period
   - Never share secrets via email or chat
 - **Document rotation procedures** for your team
 - **Test immediately** after rotation with non-admin account
@@ -694,7 +807,7 @@ Supports both protocols:
 
 1. **Use Groups**: Manage access via IdP groups rather than individual assignments
 2. **Regular Audits**: Review SSO access quarterly
-3. **Immediate Revocation**: Remove departing employees promptly
+3. **Immediate Revocation**: Remove departing employees promptly, from your IdP and from **Settings > Users** in Bland
 4. **MFA Enforcement**: Require multi-factor authentication in your IdP
 
 ### Monitoring
@@ -703,10 +816,6 @@ Supports both protocols:
 - Monitor failed authentication attempts  
 - Set up alerts for unusual patterns
 - Review logs during security incidents
-- **Regular Reviews:**
-  - Audit user access monthly
-  - Review IdP logs weekly  
-  - Check for deprecated features quarterly
 
 ### Platform-Specific Security Recommendations
 
@@ -715,7 +824,7 @@ Supports both protocols:
 - Use Okta Verify or hardware tokens for higher security
 - Review system logs for suspicious activity regularly
 
-**Azure AD:**
+**Microsoft Entra ID:**
 - Use Conditional Access for location/device restrictions
 - Enable risk-based authentication policies
 - Implement Privileged Identity Management (PIM)
@@ -723,47 +832,57 @@ Supports both protocols:
 **Google Workspace:**
 - Enable Context-Aware Access levels
 - Use Security Keys for admin accounts
-- Configure data residency requirements
 
 ---
 
 ## Role Mapping & Group Inheritance
 
-Bland automatically maps IdP groups and roles to organization permissions, enabling seamless role inheritance from your existing identity provider. For what each role can do, see [Roles and permissions](/platform/roles-and-permissions).
+Bland can set each member's role from their groups in your identity provider. For what each role can do, see [Roles and permissions](/platform/roles-and-permissions).
 
 ### How It Works
 
-When users sign in via SSO, Bland reads their group memberships from the IdP and automatically assigns the appropriate role in your organization.
+When users sign in via SSO, Bland reads their group names from the IdP and assigns the matching role in your organization. This needs an IdP that sends group **names** to Bland:
+
+| Identity provider | OIDC | SAML |
+|-------------------|------|------|
+| Okta | Yes, with the `groups` scope | Yes |
+| Microsoft Entra ID | No | Yes |
+| Google Workspace | No | Yes |
+| OneLogin | Yes, with the `groups` scope | Yes, with a `groups` parameter |
+| ADFS | No | Yes |
+
+For other providers:
+
+- **OIDC**: Bland reads a claim named `groups` from the IdP's UserInfo endpoint. If the IdP has no UserInfo endpoint, Bland reads it from the ID token
+- **SAML**: Bland reads attributes named `groups`, `group`, `roles`, or `memberOf`, and the standard Microsoft and ADFS group and role claims
 
 ### Supported Group Mappings
 
-Groups are mapped based on their names. The following patterns are recognized:
+Groups are mapped based on their names. Bland recognizes these exact names, including capitalization:
 
-**Admin Role:**
-- `Bland AI - Static - Admin`
-- `bland-admin`
-- Groups containing: `admin`, `administrator`, `owner`, `manager`, `super`
-- Example: `IT-Admin`, `Super-Users`, `Organization-Administrators`
+| Role | Group names |
+|------|-------------|
+| Admin | `Bland AI - Static - Admin`, `bland-admin`, `IT-Admin` |
+| Operator | `Bland AI - Static - Operator`, `bland-operator`, `Support-Team` |
+| Prompter | `Bland AI - Static - Prompter`, `bland-prompter` |
+| Viewer | `Bland AI - Static - Viewer`, `bland-viewer`, `Read-Only` |
 
-**Operator Role:**
-- `Bland AI - Static - Operator`
-- `bland-operator`
-- Groups containing: `operator`, `support`
-- Example: `Support-Team`, `Call-Operators`
+If none of a user's groups has an exact name, Bland looks for these words anywhere in each group name, in any capitalization:
 
-**Prompter Role:**
-- `Bland AI - Static - Prompter`
-- `bland-prompter`
-- Groups containing: `prompt`, `editor`
-- Example: `Content-Editors`, `Prompt-Engineers`
+| Order | Role | Words | Examples |
+|-------|------|-------|----------|
+| 1 | Admin | `admin`, `owner` | `Organization-Administrators` |
+| 2 | Viewer | `viewer`, `read-only`, `readonly`, `guest` | `Audit-Viewers`, `Read-Only-Users` |
+| 3 | Operator | `operator`, `support`, `agent` | `Call-Operators` |
+| 4 | Prompter | `prompt`, `editor` | `Prompt-Engineers`, `Content-Editors` |
 
-**Viewer Role (Read-Only):**
-- `Bland AI - Static - Viewer`
-- `bland-viewer`
-- Groups containing: `viewer`, `read-only`, `readonly`
-- Example: `Read-Only-Users`, `Audit-Viewers`
+**Users in several groups:** Bland uses the first group that matches, in the order your IdP sends them. It doesn't pick the highest role. If one name contains words for two roles, the lower order number wins, so `Admin-Viewers` maps to Admin.
 
-**Default:** Users without matching groups receive the `viewer` role.
+<Warning>
+Words match anywhere in a name, so a group like `facilities-administration` maps to Admin. Create groups just for Bland, put each person in one of them, and set your IdP to send only those groups.
+</Warning>
+
+**Default:** New members without a matching group get your organization's default member role, which is `viewer` unless you change it. Existing members without a matching group keep their current role.
 
 ### IdP-Specific Configuration
 
@@ -772,59 +891,62 @@ Groups are mapped based on their names. The following patterns are recognized:
     1. **Create Groups** in Okta Directory → Groups:
        - `Bland AI - Static - Admin`
        - `Bland AI - Static - Operator`
+       - `Bland AI - Static - Prompter`
        - `Bland AI - Static - Viewer`
 
-    2. **Assign Groups to Application:**
+    2. **Give the Groups Access to the App:**
        - Go to your Bland SSO app → Assignments
-       - Assign the groups (not just users)
+       - Assign the groups, so their members can sign in
 
-    3. **Configure Groups Claim:**
-       - Go to Security → API → Authorization Servers → Your Server
-       - Claims tab → Add Claim
-       - Name: `groups`
-       - Include in: ID Token
-       - Value type: Groups
-       - Filter: Matches regex `.*`
+    3. **Send the Groups:**
+       - **OIDC**: On the app's **Sign On** tab, set the groups claim filter to `groups`, **Starts with**, `Bland AI`. Then add `groups` to **Scopes** in Bland. See [Okta OIDC Setup](#okta-oidc-setup)
+       - **SAML**: Add a group attribute statement named `groups`, **Starts with**, `Bland AI`. See [Okta SAML Setup](#okta-saml-setup)
 
-    4. **Add Groups Scope** (if needed):
-       - Scopes tab → Add Scope
-       - Name: `groups`
-       - Display: Access to user groups
+    These steps use your Okta org's own issuer, `https://[your-okta-domain].okta.com`. Claims you add under **Security → API → Authorization Servers** belong to a different issuer and don't apply.
   </Accordion>
 
-  <Accordion title="Azure AD Configuration">
+  <Accordion title="Microsoft Entra ID Configuration" id="azure-ad-configuration">
+    Use the [SAML setup](#azure-ad-saml-setup). Role mapping doesn't work with Entra OIDC, because Microsoft's UserInfo endpoint doesn't return groups.
+
     1. **Create Security Groups:**
-       - Azure AD → Groups → New Group
+       - Entra ID → Groups → New group
        - Type: Security
        - Names: `Bland AI - Static - Admin`, etc.
 
-    2. **Configure Groups Claim:**
-       - App Registration → Token configuration
-       - Add groups claim → Security groups
-       - Select: Group ID
+    2. **Assign the Groups to the App:**
+       - Enterprise app → Users and groups → Add the groups
+       - Assigning groups needs a Microsoft Entra ID P1 or P2 license. People must be direct members, because Entra doesn't include nested groups here
 
-    3. **Map Group Names (Optional):**
-       - Enterprise App → Single sign-on → Attributes & Claims
-       - Add group claim with transformation to send group names instead of IDs
+    3. **Send Group Names:**
+       - Enterprise app → Single sign-on → Attributes & Claims → **Add a group claim**
+       - Select **Groups assigned to the application**
+       - For **Source attribute**, select **Cloud-only group display names**
+       - For groups synced from Active Directory, select **sAMAccountName** instead. If you have both kinds, also select **Emit group name for cloud-only groups**
+       - Keep the default claim name
+
+    Don't use **Group ID** as the source attribute. It sends IDs, which Bland can't match to a role.
+
+    Entra sends no groups at all for a user in more than 150 of the groups the claim covers. **Groups assigned to the application** avoids this.
   </Accordion>
 
   <Accordion title="Google Workspace Configuration">
-    For SAML with Google Workspace:
+    Use the [SAML setup](#google-workspace-saml-setup). Google doesn't send groups with OIDC.
 
     1. **Create Groups** in Google Admin:
-       - Groups → Create Group
-       - Names: `bland-admin@company.com`, etc.
+       - Directory → Groups → Create group
+       - Names: `bland-admin`, `bland-operator`, `bland-prompter`, `bland-viewer`. Google sends the group's name, not its email address
 
     2. **Configure Group Attribute:**
-       - In SAML app configuration
-       - Add attribute: `groups`
-       - Google Directory attribute: `Groups`
-       - Filter: Can specify specific groups or all
+       - In the SAML app, open **SAML attribute mapping**
+       - Under **Group membership (optional)**, select the groups
+       - **App attribute**: `groups`
+
+    Google sends only the groups you select here, up to 75. If you rename a group, select it again so Google sends the new name.
   </Accordion>
 
   <Accordion title="ADFS Configuration">
     1. **Configure Group Claims:**
-       - Edit Claim Rules → Add Rule
+       - Edit Claim Issuance Policy → Add Rule
        - Send LDAP Attributes as Claims
        - Attribute: Token-Groups - Unqualified Names
        - Outgoing Claim Type: `groups`
@@ -832,48 +954,47 @@ Groups are mapped based on their names. The following patterns are recognized:
     2. **Or use Role Claims:**
        - Send LDAP Attributes as Claims
        - Attribute: Token-Groups - Unqualified Names
-       - Outgoing Claim Type: `http://schemas.microsoft.com/ws/2008/06/identity/claims/role`
+       - Outgoing Claim Type: **Role** (`http://schemas.microsoft.com/ws/2008/06/identity/claims/role`)
+
+    Both options send the names of all the user's Active Directory groups. To send only the groups you use for Bland, add a **Send Group Membership as a Claim** rule for each one instead.
   </Accordion>
 </AccordionGroup>
 
 ### Dynamic Role Updates
 
-- **Automatic Sync:** Roles are checked and updated on each login
-- **Immediate Effect:** Role changes in your IdP take effect on next user login
-- **No Manual Updates:** Admins don't need to manually manage user roles in Bland
+- **At Each Sign-In:** Bland checks a member's groups each time they sign in with SSO. A matching group replaces their current role, including a role you set in Bland
+- **No Matching Group:** An existing member keeps their current role. Removing someone from a group doesn't lower their role by itself, so move them to a group for the lower role or change it in **Settings > Users**
+- **Open Sessions:** A group change in your IdP takes effect at the member's next SSO sign-in, not during an open session
 
 ### Custom Role Mapping
 
-For enterprise customers with specific requirements:
+If your IdP sends groups under a name Bland doesn't read, map it when you create the provider:
 
-- **Custom Group Names:** Map your existing group structure
-- **Complex Rules:** Combine multiple groups or attributes
-- **Department-Based:** Map based on department or other attributes
+1. In the wizard's **Configure** step, open **Advanced OIDC options** or **Advanced SAML options**
+2. Turn on **Customize attribute mapping**
+3. In **Extra fields mapping (JSON)**, map `groups` to your claim or attribute name:
 
-<Info>
-Contact support@bland.ai for custom role mapping configuration.
-</Info>
+   ```json
+   { "groups": "your_group_claim" }
+   ```
+
+You can't change this field later. To change it, create a new provider. The group names must still match the [supported mappings](#supported-group-mappings).
 
 ### Testing Role Mapping
 
-1. **Verify Groups in Token:**
-   - Use browser DevTools during SSO login
-   - Check Network tab for the callback request
-   - For OIDC: Decode the ID token at [jwt.io](https://jwt.io)
-   - For SAML: Use SAML Chrome Panel or SAML-tracer
-   - Confirm `groups` claim contains expected values
+1. **Verify the Groups Your IdP Sends:**
+   - For SAML: Use SAML Chrome Panel or SAML-tracer during sign-in, and confirm the group attribute contains the expected names
+   - For OIDC: Tokens don't pass through the browser. Check the user's groups and the claim settings in your IdP
 
 2. **Check Role Assignment:**
-   - After login, verify user role in Organization Settings → Members
-   - Admin users see full settings access and can manage members
-   - Operators have standard access to make and manage calls
-   - Viewers have read-only access to view calls and analytics
+   - After sign-in, check the user's role in **Settings > Users**
+   - For what each role can do, see [Roles and permissions](/platform/roles-and-permissions)
 
 3. **Test Different Scenarios:**
    - User with single group membership
-   - User with multiple groups (highest privilege wins)
-   - User with no groups (defaults to operator)
-   - Group name changes in IdP
+   - User with multiple groups (the first match in the order your IdP sends wins)
+   - User with no groups (a new member gets the default member role)
+   - User moved from one group to another in your IdP
 
 ### Troubleshooting Group Inheritance
 
@@ -882,23 +1003,24 @@ Contact support@bland.ai for custom role mapping configuration.
     **Solution:**
     - Verify groups claim is configured in IdP
     - Check user is member of groups
-    - Ensure groups are assigned to application (Okta)
-    - Confirm groups scope is requested (OIDC)
+    - Check that your IdP and protocol [support role mapping](#how-it-works)
+    - Ensure the groups are assigned to the application (Entra)
+    - Confirm `groups` is in the provider's **Scopes** in Bland (Okta and OneLogin OIDC)
   </Accordion>
 
   <Accordion title="Wrong role assigned">
     **Solution:**
-    - Check exact group names in token
+    - Check the exact group names your IdP sends, and their order
     - Verify group name matches mapping pattern
-    - Look for typos or case sensitivity issues
-    - Confirm no conflicting group memberships
+    - Look for other groups whose names contain a matching word, such as `admin` or `support`
+    - Confirm the user is in only one group that maps to a role
   </Accordion>
 
   <Accordion title="Role not updating">
     **Solution:**
-    - User must log out and log in again
-    - Clear browser cookies/cache
+    - User must log out and sign in again with SSO, not with Google
     - Verify group membership changed in IdP
+    - Check that the user is now in a group that maps to the new role. If no group matches, Bland keeps the current role
     - Check IdP audit logs for group changes
   </Accordion>
 </AccordionGroup>
@@ -908,10 +1030,14 @@ Contact support@bland.ai for custom role mapping configuration.
 ## Important Notes
 
 <Note>
-- Users signing in via SSO still need to verify their phone number during first-time setup (unless "Skip phone verification" is enabled)
-- SSO users are automatically added to your organization with the `viewer` role by default (role can be upgraded via group mapping)
-- Each email domain can only be configured for one organization
-- Existing users are automatically converted to SSO on first SSO login
+- When **Require SSO for people with your company email** is on and the provider's domain is verified, members whose email is at the provider's domain must sign in with SSO, or a Google login that's already connected to their account, instead of a phone code
+- People who sign in with SSO for the first time are added to your organization with its default member role, which is `viewer` unless you change it (group mapping can set a different role)
+- If you remove a member in Bland, signing in with SSO doesn't add them back. An owner or admin has to add them again
+- Once an organization verifies a domain, other organizations can't use that domain, its subdomains, or its parent domain for SSO
+- Once your domain is verified, new Bland accounts at that domain must be created through SSO
+- Anyone whose Bland account has no phone number is asked to add one after they sign in with SSO
+- A provider you verify with a DNS record signs in only users whose email address is at its domain or a subdomain of it
+- Existing users with a matching email address are linked to SSO the first time they sign in with it
 </Note>
 
 ---
@@ -921,47 +1047,54 @@ Contact support@bland.ai for custom role mapping configuration.
 <AccordionGroup>
   <Accordion title="Which protocol should I choose: OIDC or SAML?">
     **Choose OIDC if:**
-    - You're using Google Workspace, Okta, Auth0, or Azure AD
+    - You're using Google Workspace, Okta, Auth0, or Microsoft Entra ID
     - You want simpler configuration
-    - You need refresh tokens
-    - Starting fresh with SSO
 
     **Choose SAML if:**
     - Mandated by your security policy
-    - You need encrypted assertions
+    - You want Bland to set roles from groups in Microsoft Entra ID, Google Workspace, or ADFS
+    - You need encrypted assertions. Create your own key pair, give the certificate to your IdP, and enter the private key under **Advanced SAML options** when you create the provider. Turn on **IdP assertions are encrypted** and **Enable SP assertion encryption**, and paste the key into **SP encryption private key**
     - Integrating with legacy systems (ADFS, older IdPs)
     - Your organization already uses SAML for other applications
   </Accordion>
 
   <Accordion title="What's the easiest way to set up SSO with Google Workspace?">
-    Use **OIDC** (OpenID Connect). Create an OAuth 2.0 client in [Google Cloud Console](https://console.cloud.google.com/apis/credentials), copy the Client ID and Secret into Bland's setup wizard, and you're done. The issuer URL (`https://accounts.google.com`) is pre-filled automatically. Google Workspace SAML is also supported if required by your organization's security policy.
+    Use **OIDC** (OpenID Connect). Create an OAuth 2.0 client in [Google Cloud Console](https://console.cloud.google.com/apis/credentials), copy the Client ID and Secret into Bland's setup wizard, and [verify your domain](#verify-your-email-domain) with a DNS record. The issuer URL (`https://accounts.google.com`) is pre-filled automatically. Google Workspace SAML is also supported if required by your organization's security policy.
   </Accordion>
   
   <Accordion title="Can I have multiple SSO providers?">
-    Yes! You can configure multiple providers for:
+    Yes. You can configure up to five providers, for:
     - Different domains
     - Different protocols (OIDC and SAML)
     - Different identity providers
     
-    Each domain can only be assigned to one provider.
+    Your organization can have more than one provider for the same domain, for example while you migrate. People sign in through the verified provider whose Provider ID comes first alphabetically. A domain that one organization has verified can't be used by another.
   </Accordion>
   
   <Accordion title="What happens to existing users?">
-    Existing users are automatically linked when they first sign in with SSO. Their data, settings, and permissions remain intact.
+    Existing users are linked the first time they sign in with SSO, if their Bland account has the same email address your IdP sends. Their data and settings stay the same. Their role stays the same too, unless one of their groups [maps to a role](#supported-group-mappings).
+
+    If their Bland account has a different email address, they're asked for a phone number after they sign in. Entering the number on their existing account adds SSO to that account.
   </Accordion>
   
   <Accordion title="Can I test without affecting production users?">
-    Yes! We recommend:
-    1. Create a test provider with a subdomain
-    2. Test with a small group first
-    3. Roll out to entire organization
+    Yes. Existing members can keep signing in the way they do now while you test, as long as **Require SSO for people with your company email** is off.
+
+    1. Create the provider with your email domain and leave that setting off
+    2. In your IdP, give a small group access to the Bland app
+    3. [Verify your domain](#verify-your-email-domain), then click **Test SSO provider** from a private window
+    4. Give the rest of your organization access in your IdP
+
+    From the time you verify the domain, people at it who don't have a Bland account yet can create one only through SSO. A provider for a subdomain, such as `test.company.com`, works only for people whose email address is at that subdomain.
   </Accordion>
   
   <Accordion title="How do I migrate from OIDC to SAML or vice versa?">
-    1. Create new provider with same domain
-    2. Test with select users
-    3. Delete old provider
-    4. Users will seamlessly use new protocol
+    You can set up the new provider while the old one keeps signing people in.
+
+    1. Create a new provider with the same domain and a different Provider ID. Choose an ID that comes after the old one alphabetically, so people keep using the old provider until you delete it. If the old provider has **Require SSO for people with your company email** turned on, turn it on for the new one too
+    2. [Verify the domain](#verify-your-email-domain) for the new provider with its own DNS record
+    3. Click **Test SSO provider** next to the new provider
+    4. Delete the old provider. People then sign in through the new one
   </Accordion>
   
   <Accordion title="What if my domain is already registered?">
@@ -969,19 +1102,33 @@ Contact support@bland.ai for custom role mapping configuration.
   </Accordion>
   
   <Accordion title="Do you support SCIM for user provisioning?">
-    SCIM support is on our roadmap. Currently, users are provisioned on first login (Just-in-Time provisioning).
+    Not currently. Users are provisioned the first time they sign in with SSO (Just-in-Time provisioning). When someone leaves, remove them from your IdP and from **Settings > Users** in Bland.
   </Accordion>
   
-  <Accordion title="Can I skip phone verification for SSO users?">
-    Yes, toggle "Skip phone verification" when creating the provider. This is useful for organizations with strong IdP authentication.
+  <Accordion title="Can I require SSO for people with my company email?">
+    Yes. Turn on **Require SSO for people with your company email** in the review step of the setup wizard when you create the provider. You can also turn it on later in the provider's settings.
+
+    Once the provider's domain is [verified](#verify-your-email-domain), members of your organization whose email is at the provider's domain can't sign in with a phone code. They sign in with SSO, or a Google login that's already connected to their account, instead. The domain must match exactly, so a provider for `company.com` doesn't cover `mail.company.com`.
+
+    - Members with other email addresses, such as partners and contractors, keep phone login unless they have signed in through this provider's SSO.
+    - The rule applies to a covered member's whole account, including other organizations they belong to.
+    - Covered members can't change their account email or remove their SSO link.
+    - Sessions that are already open keep running until they expire.
+
+    <Note>
+    To check this setting on an existing provider, click **Edit SSO provider** and go to the review step. If you change it, click **Save changes**.
+    </Note>
   </Accordion>
   
   <Accordion title="How do I handle certificate expiration?">
     For SAML:
     1. Get new certificate from IdP
-    2. Update in Bland before old expires
-    3. Test with Test button
-    4. No downtime if done before expiration
+    2. A few days before the old one expires, click **Edit SSO provider**, paste the new certificate into **X.509 certificate**, and click **Save changes**
+    3. Add the DNS record Bland shows, but don't click **Check DNS** yet. Bland keeps using the old certificate
+    4. When you're ready to switch, make the new certificate active in your IdP and click **Check DNS**. Once Bland finds the record, it accepts only the new certificate
+    5. Click **Test SSO provider**
+
+    Finish within 7 days, before the DNS record expires.
   </Accordion>
   
   <Accordion title="What data is shared between IdP and Bland?">
@@ -1024,16 +1171,36 @@ When contacting support, provide:
 
 ## Appendix: Error Code Reference
 
+Bland usually shows a message instead of the code. To find the code, see [Testing Your Configuration](#testing-your-configuration).
+
+**When someone signs in:**
+
 | Error Code | Meaning | Solution |
 |------------|---------|----------|
-| `INVALID_ISSUER` | Issuer URL format invalid | Check URL format, remove trailing slash |
-| `DOMAIN_CONFLICT` | Domain already used | Contact support to transfer domain |
-| `SSO_PROVIDER_NOT_FOUND` | Provider doesn't exist | Verify provider ID is correct |
-| `SIGNATURE_VALIDATION_FAILED` | SAML signature invalid | Update certificate from IdP |
-| `INVALID_CLIENT_CREDENTIALS` | OIDC auth failed | Check client ID/secret |
-| `ACCOUNT_LINKING_FAILED` | Cannot link SSO account | Contact support with details |
-| `METADATA_FETCH_FAILED` | Cannot retrieve metadata | Check metadata URL accessibility |
-| `USER_NOT_AUTHORIZED` | User not assigned in IdP | Add user to application in IdP |
+| `SSO_PROVIDER_NOT_FOUND` | No verified provider covers the user's email domain | Check the email address, and that the provider shows **Verified** |
+| `account_outside_provider_domain` | The user's email address isn't at the provider's domain | Use an email address at that domain, or set up a provider for the other domain |
+| `account_not_linked` | The user already has a Bland account, and SSO can't be linked to it | Check that the email your IdP sends is at the provider's domain |
+| `saml_error` | The SAML response couldn't be validated | Check the certificate and issuer, and that the IdP sends a NameID |
+| `invalid_saml_response` | The SAML response is for a different service, or lacks a required signature | Check the ACS URL and Entity ID. If **Require signed assertions** is on, sign the assertion in your IdP |
+| `invalid_provider` | OIDC sign-in failed after the IdP returned the user | See `error_description`. `token_not_verified` points to the issuer or client ID, `missing_user_info` means the IdP sent no email address, and other values usually point to the client secret |
+| `invalid_state`, `state_mismatch` | The sign-in took too long, the provider changed during it, or the IdP sent its own relay state | Try again. For SAML, clear the relay state or start URL in your IdP |
+| `replay_detected` | The same SAML response was sent twice | Start sign-in again instead of reloading the page |
+| `access_denied` | The IdP refused the sign-in | Assign the user to the application in your IdP |
+| `SSO_REQUIRED` | The email domain uses SSO, so the user can't create an account or connect Google another way | Sign in with SSO |
+| `SSO_PHONE_VERIFICATION_DISABLED` | Your organization requires SSO for this user | Sign in with SSO |
+
+**When you set up a provider:**
+
+| Error Code | Meaning | Solution |
+|------------|---------|----------|
+| `RECENT_SIGN_IN_REQUIRED` | You signed in to the dashboard more than 15 minutes ago | Sign out, sign in again, then retry |
+| `SSO_DOMAIN_CLAIMED` | Another organization has verified this domain, a subdomain, or its parent domain | Contact support |
+| `SSO_DOMAIN_NOT_ALLOWED` | The domain is a shared mailbox domain, such as `gmail.com` | Use a domain your organization owns |
+| `SSO_PROVIDER_ID_INVALID` | The provider ID is reserved or has characters that aren't allowed | Use a short name, such as `acme-saml` |
+| `SSO_OIDC_CONFIG_INVALID` | The issuer or an endpoint isn't a public HTTPS URL | Correct the URL |
+| `SSO_SAML_CONFIG_INVALID` | The certificate, entry point, or metadata can't be used | Follow the message, then copy the value from your IdP again |
+| `SSO_DOMAIN_RECORD_NOT_FOUND`, `SSO_DOMAIN_RECORD_MISMATCH` | The DNS record is missing or has a different value | See [Common Issues](#common-issues) |
+| `SSO_DOMAIN_RECORD_EXPIRED` | The DNS record is more than 7 days old | Click **Get DNS record** and replace the old record |
 
 ---
 
