@@ -102,6 +102,8 @@ Changes that affect who the provider can sign in need their own DNS record. Thes
 
 When you save one of these changes, the provider shows **Change pending** and the dialog lists what is waiting to change. Your current settings keep signing people in until Bland finds the new record. To finish, add the record and click **Check DNS**. To open the dialog later, click **Finish change**. To cancel the change, click **Discard change**. For the order to follow when you rotate a certificate, see the [certificate expiration FAQ](#frequently-asked-questions).
 
+To update a SAML provider from your identity provider, click **Edit SSO provider** and enter the new metadata in **IdP metadata URL** or **IdP metadata XML**. Bland reads the certificate and entry point from it. If Bland can't load the URL, or the metadata has no certificate or entry point, the wizard shows an error and saves nothing.
+
 Other changes apply as soon as you save. These include name, image, and group mappings, the client secret, scopes, and PKCE. If you save them together with a change that needs a record, they wait for it too.
 
 Providers verified before Bland required a DNS record keep working with no action.
@@ -884,6 +886,8 @@ Words match anywhere in a name, so a group like `facilities-administration` maps
 
 **Default:** New members without a matching group get your organization's default member role, which is `viewer` unless you change it. Existing members without a matching group keep their current role.
 
+Bland doesn't set roles from a job title or department, even when your custom mapping sends one as `groups` or `role`.
+
 ### IdP-Specific Configuration
 
 <AccordionGroup>
@@ -962,7 +966,7 @@ Words match anywhere in a name, so a group like `facilities-administration` maps
 
 ### Dynamic Role Updates
 
-- **At Each Sign-In:** Bland checks a member's groups each time they sign in with SSO. A matching group replaces their current role, including a role you set in Bland
+- **At Each Sign-In:** Bland checks a member's groups each time they sign in with SSO. A matching group replaces their current role, including a role you set in Bland. An owner's role never changes at SSO sign-in
 - **No Matching Group:** An existing member keeps their current role. Removing someone from a group doesn't lower their role by itself, so move them to a group for the lower role or change it in **Settings > Users**
 - **Open Sessions:** A group change in your IdP takes effect at the member's next SSO sign-in, not during an open session
 
