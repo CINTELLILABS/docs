@@ -22,6 +22,7 @@ Before configuring SSO, ensure you have:
 - Admin access to your Bland organization
 - Admin access to your identity provider (IdP)
 - Your organization's verified email domain (e.g., `company.com`)
+- Access to your domain's DNS settings, so you can add a TXT record that proves you own the domain
 - For SAML: Understanding of X.509 certificates and metadata
 - For OIDC: Ability to create OAuth 2.0 applications
 
@@ -50,10 +51,57 @@ Before configuring SSO, ensure you have:
     Paste the Client ID, Client Secret (OIDC) or certificate/metadata (SAML) from your IdP into the wizard.
   </Step>
 
+  <Step title="Verify Your Domain">
+    Add the DNS TXT record Bland shows you, then click **Check DNS**. No one can sign in through the provider until Bland finds the record. See [Verify your email domain](#verify-your-email-domain).
+  </Step>
+
   <Step title="Test Connection">
     Use the **Test** button in Bland to verify the configuration works.
   </Step>
 </Steps>
+
+---
+
+## Verify your email domain
+
+Bland signs people in through an SSO provider only after you prove that your organization owns the provider's email domain. You prove it by adding a DNS TXT record to the domain.
+
+### Verify a new provider
+
+A new provider shows **Not verified** in the SSO settings. Until you verify it, no one can sign in, link an account, or be provisioned through it, and the **Test** button is unavailable.
+
+1. After you add the provider, a dialog titled **Verify company.com** (with your domain) opens. To open it later, go to **Settings → SSO** and click **Verify domain** next to the provider.
+2. Copy the record's **Type**, **Name**, and **Value** into your DNS provider. The record looks like this:
+
+   ```text
+   Type:  TXT
+   Name:  _bland-sso.company.com
+   Value: bland-domain-verification=<token>
+   ```
+
+   Some DNS providers add your domain to the name for you. In that case, enter only `_bland-sso`.
+3. Check the settings listed under the record. Adding the record approves them, so confirm they come from your identity provider: the sign-in URL, the certificate fingerprints or keys URL, and the email attribute sign-in uses.
+4. Click **Check DNS**. New records can take a few hours to appear. You can close the dialog and come back later.
+
+When Bland finds the record, the provider shows **Verified** and SSO sign-in is on. You can then remove the TXT record. Bland uses each record once, so a record left in DNS proves nothing later.
+
+<Note>
+Each record lasts 7 days and approves only the settings it was issued for. If the record expires, or the provider changes after the record was issued, click **Get DNS record** and replace the old record in your DNS settings.
+</Note>
+
+### Change a verified provider
+
+Changes that affect who the provider can sign in need their own DNS record. These are changes to the email domain, issuer, certificate, IdP metadata, entry point, OIDC endpoints, client ID, audience, NameID format, or email attribute mapping.
+
+When you save one of these changes, the provider shows **Change pending** and the dialog lists what is waiting to change. Your current settings keep signing people in until Bland finds the new record, so rotating a certificate locks no one out. To finish, add the record and click **Check DNS**. To open the dialog later, click **Finish change**. To cancel the change, click **Discard change**.
+
+Other changes apply as soon as you save. These include name, image, and group mappings, the client secret, scopes, and PKCE.
+
+Providers verified before Bland required a DNS record keep working with no action.
+
+<Warning>
+If you delete and recreate a provider, SSO sign-in for its domain stops until you verify the new provider. Have DNS access ready before you start.
+</Warning>
 
 ---
 
@@ -577,6 +625,16 @@ Supports both protocols:
 ### Common Issues
 
 <AccordionGroup>
+  <Accordion title="Verify your domain before testing SSO">
+    **Cause**: The provider's email domain is not verified yet
+
+    **Solution**:
+    - Go to **Settings → SSO**, click **Verify domain**, and add the DNS TXT record Bland shows
+    - Click **Check DNS**. New records can take a few hours to appear
+    - If the record expired or the provider changed, click **Get DNS record** and replace the old record
+    - See [Verify your email domain](#verify-your-email-domain)
+  </Accordion>
+
   <Accordion title="Authentication fails with redirect/callback error">
     **Cause**: URL mismatch between Bland and your IdP
 
@@ -661,6 +719,7 @@ Supports both protocols:
 <ul className="contains-task-list">
   <li className="task-list-item"><input type="checkbox" id="sso-debug-email-domain" disabled /> <label htmlFor="sso-debug-email-domain">Email domain matches exactly (no www, no subdomains)</label></li>
   <li className="task-list-item"><input type="checkbox" id="sso-debug-provider-active" disabled /> <label htmlFor="sso-debug-provider-active">Provider is active in Bland settings</label></li>
+  <li className="task-list-item"><input type="checkbox" id="sso-debug-domain-verified" disabled /> <label htmlFor="sso-debug-domain-verified">Provider shows Verified, with no change pending</label></li>
   <li className="task-list-item"><input type="checkbox" id="sso-debug-user-assigned" disabled /> <label htmlFor="sso-debug-user-assigned">User is assigned to application in IdP</label></li>
   <li className="task-list-item"><input type="checkbox" id="sso-debug-urls-updated" disabled /> <label htmlFor="sso-debug-urls-updated">URLs updated with actual provider ID</label></li>
   <li className="task-list-item"><input type="checkbox" id="sso-debug-certificates" disabled /> <label htmlFor="sso-debug-certificates">Certificates valid and not expired (SAML)</label></li>
@@ -911,6 +970,7 @@ Contact support@bland.ai for custom role mapping configuration.
 - Users signing in via SSO still need to verify their phone number during first-time setup (unless "Skip phone verification" is enabled)
 - SSO users are automatically added to your organization with the `viewer` role by default (role can be upgraded via group mapping)
 - Each email domain can only be configured for one organization
+- A provider you verify with a DNS record signs in only users whose email address is at its domain
 - Existing users are automatically converted to SSO on first SSO login
 </Note>
 
@@ -959,9 +1019,10 @@ Contact support@bland.ai for custom role mapping configuration.
   
   <Accordion title="How do I migrate from OIDC to SAML or vice versa?">
     1. Create new provider with same domain
-    2. Test with select users
-    3. Delete old provider
-    4. Users will seamlessly use new protocol
+    2. Verify the domain for the new provider
+    3. Test with select users
+    4. Delete old provider
+    5. Users will seamlessly use new protocol
   </Accordion>
   
   <Accordion title="What if my domain is already registered?">
@@ -980,8 +1041,9 @@ Contact support@bland.ai for custom role mapping configuration.
     For SAML:
     1. Get new certificate from IdP
     2. Update in Bland before old expires
-    3. Test with Test button
-    4. No downtime if done before expiration
+    3. Add the DNS record Bland shows and click **Check DNS**. Your current certificate keeps working until Bland finds the record
+    4. Test with Test button
+    5. No downtime if done before expiration
   </Accordion>
   
   <Accordion title="What data is shared between IdP and Bland?">
