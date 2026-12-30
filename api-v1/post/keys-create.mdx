@@ -4,20 +4,27 @@ api: "POST https://api.bland.ai/keys/create"
 description: "Create a full-access or restricted API key for your organization."
 ---
 
-### Headers
+<Note>
+  You can only create API keys in the Bland dashboard, at Settings > API keys. A request authenticated with an API key, including the MCP server's `create_api_key` tool, returns `403` with the error `DASHBOARD_REQUIRED`. Existing keys keep working.
+</Note>
 
-<ParamField header="authorization" type="string" required>
-  Your API key for authentication. Restricted keys cannot create keys, so use a full-access key.
-</ParamField>
+## Requirements
+
+- You create the key from the Bland dashboard while signed in.
+- You signed in within the last 15 minutes. Otherwise the request returns `403` with the error `RECENT_SIGN_IN_REQUIRED`. Sign out, sign in again, and retry within 15 minutes.
+- You are an owner or admin of the organization.
+- Your organization sends at most 10 key creation requests per hour. Past that, the request returns `429` with the error `TOO_MANY_REQUESTS`. Wait an hour and try again.
+
+After Bland creates a key, it emails every owner and admin of your organization the key's prefix and a link to delete it. If nobody recognizes the key, delete it with [Delete API Key](/api-v1/delete/keys-delete).
 
 ### Body
 
 <ParamField body="type" type="string" required>
-  The kind of key to create. Use `org` for an organization key. Restricted keys require `org`.
+  The kind of key to create. Must be `org`. Any other value returns `400` with the error `API_KEY_CREATION_FAILURE`.
 </ParamField>
 
-<ParamField body="target_id" type="string">
-  The ID of your organization. Required when `type` is `org`. The key is created for the organization your credentials belong to, and you must be an owner or admin of it.
+<ParamField body="target_id" type="string" required>
+  The ID of your organization. The key is created for the organization you are signed in to, and you must be an owner or admin of it.
 </ParamField>
 
 <ParamField body="name" type="string">
@@ -78,7 +85,7 @@ Personas, phone numbers, tools, alerts, and automations have no permissions yet.
 
 ### Create a restricted key in the dashboard
 
-You must be an owner or admin of your organization.
+You must be an owner or admin of your organization, and you must have signed in within the last 15 minutes.
 
 1. Go to Settings > API keys and select **Create API key**.
 2. Optionally, enter a name. Under **Permissions**, choose **Restricted**. If you don't see **Restricted**, see [Pinned deployments](#pinned-deployments).
