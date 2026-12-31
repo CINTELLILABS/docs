@@ -34,7 +34,10 @@ A member's role decides what they can do in the dashboard, and what a full-acces
 | Delete required checks                                                  |  Yes  |  Yes  |   Yes    |    No    |   No   |
 | Edit disposition drafts                                                 |  Yes  |  Yes  |   Yes    |   Yes    |   No   |
 | Publish, roll back, disable and delete dispositions                     |  Yes  |  Yes  |   Yes    |    No    |   No   |
-| Run and test tools                                                      |  Yes  |  Yes  |   Yes    |   Yes    |   No   |
+| Run and test tools, with the exceptions below                           |  Yes  |  Yes  |   Yes    |   Yes    |   No   |
+| Test unsaved tools or code that use a secret or connection              |  Yes  |  Yes  |   Yes    |    No    |   No   |
+| Test unpinned custom code that uses a secret or connection              |  Yes  |  Yes  |   Yes    |    No    |   No   |
+| Change where a saved tool sends a secret or connection during a test    |  Yes  |  Yes  |   Yes    |    No    |   No   |
 | Create, edit and delete tools                                           |  Yes  |  Yes  |   Yes    |    No    |   No   |
 | Search knowledge bases                                                  |  Yes  |  Yes  |   Yes    |   Yes    |  Yes   |
 | Add, edit and delete knowledge sources                                  |  Yes  |  Yes  |   Yes    |    No    |   No   |
@@ -61,6 +64,12 @@ When your role can't use a control, the dashboard usually disables it, and hover
 
 Norm and the [Bland MCP](/integrations/mcp/overview) follow the same limits. A prompter can ask Norm to edit an agent, but not to publish it.
 
+### Testing saved custom code
+
+A **pinned** tool always runs a specific version of its code. For example, if the tool is pinned to version 3, you can test it as a prompter even after someone saves version 4. The test still runs version 3 with the saved settings.
+
+An **unpinned** tool runs the latest version. If it uses a secret or connection, ask an owner, admin or operator to run the test or pin the tool to a reviewed version. Without a secret or connection, you can test either kind as a prompter.
+
 ## Assign roles
 
 Owners and admins add members and change their roles in **Settings > Users**. Through the API, use [Update Organization Members](/api-v1/patch/org_members) to add or remove a member, and [Update Organization Member Permissions](/api-v1/patch/org_member_permissions) to change a role.
@@ -80,6 +89,7 @@ A full-access API key acts as the member who created it. Most endpoints that are
 - If the member's role changes, their full-access keys change with it.
 - If the member is removed from the organization, their full-access keys are deleted.
 - A few role limits apply only in the dashboard, so a full-access key isn't held to them. For example, a full-access key can send calls whatever its creator's role.
+- An API key can't send a one-off tool request that names a secret, whatever its creator's role. Save the request as a tool, then run the saved tool. The key also can't send that tool's secret to a different server.
 
 [Restricted keys](/api-v1/post/keys-create#restricted-keys) and [OAuth clients](/api-v1/oauth-client-credentials) don't use roles. Their permissions decide what they can reach, and they keep working when the member who created them changes role or leaves.
 
