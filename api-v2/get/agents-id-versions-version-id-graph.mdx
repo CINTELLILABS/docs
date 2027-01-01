@@ -1,0 +1,126 @@
+---
+title: "Get Agent Version Graph"
+api: "GET https://api.bland.ai/v2/agents/{agent_id}/versions/{version_id}/graph"
+description: "Retrieve the compiled graph for a saved agent version by UUID, published or unpublished."
+---
+
+### Overview
+
+Use a saved version's UUID to retrieve its compiled pathway graph. You do not need to publish the version first. Get the UUID from `id` in [List Agent Versions](/api-v2/get/agents-id-versions), or use a call's `agent_version_id` from [List Calls](/api-v1/get/calls).
+
+This endpoint returns the graph compiled from the requested version's current saved snapshot, not the agent's latest version or a stored pathway. An unpublished autosave can be rewritten in place. The returned graph uses the flat runtime node and edge format, not the native builder's `behavior` graph. It can include synthetic nodes and expanded nested flows.
+
+<Note>
+  `version_id` is a UUID, not a semantic version such as `1.2.0`. [Get Agent Version](/api-v2/get/agents-id-versions-semver) accepts only published semvers and rejects a UUID with `400 INVALID_VERSION`. Use this graph endpoint for a specific unpublished version.
+</Note>
+
+### Headers
+
+<ParamField header="authorization" type="string" required>
+  Your unrestricted API key for authentication. Restricted (scoped) API keys cannot access this endpoint and return `403 INSUFFICIENT_SCOPE`, even with `agents:read`. The compiled graph and optional snapshot can contain stored tool and webhook credentials.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="agent_id" type="string" required>
+  The agent's UUID in your organization.
+</ParamField>
+
+<ParamField path="version_id" type="string" required>
+  The saved version's UUID. It must belong to this agent and your organization. An unknown or malformed UUID, or a version belonging to another agent or organization, returns `404 NOT_FOUND`.
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="include_snapshot" type="boolean" default="false">
+  Set to `true` to include the validated native configuration as `snapshot` and the saved version's `revision` alongside the compiled graph.
+</ParamField>
+
+### Response
+
+<ResponseField name="data" type="object">
+  The compiled graph for the requested saved version.
+
+  <Expandable title="graph object">
+    <ResponseField name="agent_id" type="string">
+      The agent's UUID.
+    </ResponseField>
+    <ResponseField name="version_id" type="string">
+      The saved version's UUID. This is not its semver.
+    </ResponseField>
+    <ResponseField name="nodes" type="array">
+      Flat compiled pathway nodes. Each node has `id` (string), `type` (runtime node type), and `data` (object). The fields in `data` depend on the node type and can include `name`, `prompt`, `text`, `isStart`, `extractVars`, and tool configuration. A node can also include `globalConfig` for agent-wide settings.
+    </ResponseField>
+    <ResponseField name="edges" type="array">
+      Compiled connections. Each edge has `id`, `source`, and `target` strings. Optional `data` can contain `label`, `description`, `alwaysPick`, and a `condition` array. `source` and `target` refer to node IDs.
+    </ResponseField>
+    <ResponseField name="snapshot" type="object">
+      The validated native agent configuration. Present only when `include_snapshot=true`.
+    </ResponseField>
+    <ResponseField name="revision" type="integer">
+      The saved version's revision. Present only when `include_snapshot=true`; it changes when an autosave rewrites the same version row.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="errors" type="null | array">
+  `null` on success. An invalid saved snapshot returns `422 AGENT_SNAPSHOT_INVALID`; a compilation failure returns `500 INTERNAL_SERVER_ERROR`.
+</ResponseField>
+
+<ResponseExample>
+```json Response
+{
+  "data": {
+    "agent_id": "405c75d5-c228-462d-bfe4-c4ce0b5c9f7f",
+    "version_id": "791e3da4-c453-45cb-9b86-3a6ef7666d3e",
+    "nodes": [
+      {
+        "id": "__start",
+        "type": "Default",
+        "data": {
+          "name": "Start",
+          "isStart": true,
+          "modelOptions": { "skipUserResponse": true }
+        }
+      },
+      {
+        "id": "agent",
+        "type": "Default",
+        "data": {
+          "name": "Front desk",
+          "prompt": "Ask how you can help the caller.",
+          "compiledRole": "hub"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "__start__to__agent",
+        "source": "__start",
+        "target": "agent",
+        "data": { "label": "Start" }
+      }
+    ]
+  },
+  "errors": null
+}
+```
+
+```json Not Found
+{
+  "data": null,
+  "errors": [
+    {
+      "error": "NOT_FOUND",
+      "message": "Agent version not found"
+    }
+  ]
+}
+```
+</ResponseExample>
+
+The success example shows a shortened graph. Your graph's node types, fields, synthetic IDs, and connections depend on the saved configuration.
+
+---
+
+Docs for agents: [llms.txt](/llms.txt)

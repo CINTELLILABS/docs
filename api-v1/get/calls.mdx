@@ -98,6 +98,22 @@ description: "Returns a set of metadata for each call dispatched by your account
   Get calls from a specific batch.
 </ParamField>
 
+<ParamField query="agent_id" type="string">
+  Filter calls by an agent's UUID. For an agent migrated from a pathway, this also includes calls on its source pathway created before migration that have no agent attribution. Calls on that pathway at or after migration, and calls attributed to another agent, are not included.
+</ParamField>
+
+<ParamField query="agent_version_id" type="string">
+  Filter calls by a saved agent version's UUID, not its semantic version (such as `1.2.0`). This matches the `agent_version_id` returned on each call and works for published and unpublished versions. Pre-migration pathway calls without an agent version do not match.
+
+  You can use this UUID with [Get Agent Version Graph](/api-v2/get/agents-id-versions-version-id-graph) to inspect the saved version's compiled graph.
+</ParamField>
+
+<ParamField query="pathway_id" type="string">
+  Filter calls by their stored pathway UUID. This does not automatically include calls that ran a migrated V2 agent without that pathway ID.
+</ParamField>
+
+These three filters accept one UUID each. Malformed UUIDs return `400 INVALID_PARAMETER`. Filters combine with AND and apply to both the returned calls and `total_count`, within your authenticated organization. A valid ID with no matching calls returns an empty list.
+
 <ParamField query="answered_by" type="string">
   Filter by answered_by type.
   Example: human
