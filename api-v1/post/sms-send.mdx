@@ -30,6 +30,24 @@ description: "Send an SMS message from an agent to a user. This creates or resum
 
 <ParamField body="agent_message" type="string">
   The content of the SMS message to send. If not passed in, the message is generated from the conversation's pathway, persona, or `objective`, or from the number's prompt.
+
+  When the request includes `media_urls` or `voice_memo_url` and no `agent_message`, no message is generated. Only the attachments are sent.
+</ParamField>
+
+<ParamField body="media_urls" type="string[]" required={false}>
+  iMessage only. Up to 5 `https` links to pictures, videos, or files to send in the conversation. Supported types are JPEG, PNG, GIF, HEIC, MP4, MOV, PDF, DOCX, XLSX, PPTX, CSV, and TXT, up to 20 MB in total.
+
+  The files are sent after `agent_message`. They show in the conversation, and your agent can read them when the contact replies.
+
+  Returns a `400` when `agent_number` is not an iMessage number.
+</ParamField>
+
+<ParamField body="voice_memo_url" type="string" required={false}>
+  iMessage only. An `https` link to an audio file to send as a voice memo. Supported types are MP3, M4A, AAC, WAV, AIFF, and AMR, up to 10 MB.
+
+  The voice memo is sent after `agent_message` and any `media_urls`. It shows in the conversation, and your agent can read it when the contact replies.
+
+  A voice memo can't start a new iMessage conversation on its own. If the contact has no existing conversation with the number, include `agent_message` or `media_urls`, or the request returns a `400` with error code `VOICE_MEMO_NEEDS_MESSAGE`. Also returns a `400` when `agent_number` is not an iMessage number.
 </ParamField>
 
 <ParamField body="objective" type="string" required={false}>
