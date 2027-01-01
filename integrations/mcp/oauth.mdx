@@ -45,7 +45,7 @@ Clients that only register dynamically (RFC 7591), including Cursor and MCP Insp
 | --- | --- | --- |
 | Read your Bland workspace: agents, pathways, calls, and settings | `mcp:read` | Every Read tool. |
 | Create and change your agents: versions, branches, variables, and deployments | `mcp:write` | Write and Destructive tools that need no narrower scope. Optional: uncheck it for a read-only connection. |
-| Place phone calls (billed to this org) | `calls:create` | `create_call`, `send_call`, and `create_batch`. |
+| Place phone calls (billed to this org) | `calls:create` | `create_call` and `send_call`. |
 | End calls in progress | `calls:stop` | `stop_call` and `stop_batch`. |
 | Run evaluations on your agents (uses org credits) | `evals:run` | Runs that spend credits, such as `create_eval_run`, `start_agent_check_run`, and agent test runs. |
 | Your name and email | `openid`, `email` | Your identity, so the client can show who's signed in. |
@@ -57,9 +57,11 @@ Tools declare what they need: Read tools need `mcp:read`, and Write and Destruct
 
 If a tool needs a scope the connection wasn't granted, for example a write tool on a read-only connection, the server answers `403` with a `WWW-Authenticate` challenge that lists the required scopes. Your client then asks you to grant them. The consent screen pre-checks what you already granted, so you approve only the addition.
 
+Batch creation needs a long-lived credential. To create a batch, use the Bland dashboard.
+
 ## Tokens and disconnecting
 
-- Access tokens are JWTs. Each one lasts 1 hour and is scoped to one organization.
+- Access tokens are JWTs. Each one lasts up to 1 hour and is scoped to one organization. Bland checks your grant and your current owner or admin role on every MCP request. After your client revokes the refresh token, the next request from that connection is refused.
 - If you granted **Stay connected without signing in again**, the client holds a refresh token and renews its access on its own.
 - To disconnect, remove or disconnect the Bland app in your client. The client revokes its tokens at `https://api.bland.ai/authorization/oauth2/revoke`.
 - A connected-apps page in the dashboard, for reviewing and revoking connections, is planned.
